@@ -131,7 +131,7 @@
                 <td style="font-size:12px;">{{ c.subject|truncatechars:40 }}</td>
                 <td style="font-size:11px; color:var(--text-muted);">{{ c.author_name }}</td>
                 <td>
-                  <button class="btn btn-sm" style="font-size:10px; padding:2px 6px;" onclick="document.getElementById('bisectGood').value = '{{ c.hash }}'">Use as Good</button>
+                  <button class="btn btn-sm" style="font-size:10px; padding:2px 6px;" onclick="document.getElementById('bisectGood').value = '{{ c.hash|escapejs }}'">Use as Good</button>
                 </td>
               </tr>
             {% endfor %}

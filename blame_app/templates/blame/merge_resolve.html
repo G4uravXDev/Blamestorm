@@ -70,16 +70,16 @@
             <span style="font-size:11px; color:var(--text-dim); margin-left:8px;">({{ conflict_data.regions|length }} conflict regions)</span>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="btn btn-sm" onclick="runGitAction('resolve_ours', {path: '{{ conflict_data.path }}'})" title="Keep HEAD version">
+            <button class="btn btn-sm" onclick="runGitAction('resolve_ours', {path: '{{ conflict_data.path|escapejs }}'})" title="Keep HEAD version">
               Keep Ours (Current)
             </button>
-            <button class="btn btn-sm" onclick="runGitAction('resolve_theirs', {path: '{{ conflict_data.path }}'})" title="Keep incoming version">
+            <button class="btn btn-sm" onclick="runGitAction('resolve_theirs', {path: '{{ conflict_data.path|escapejs }}'})" title="Keep incoming version">
               Keep Theirs (Incoming)
             </button>
-            <button class="btn btn-sm" onclick="runGitAction('resolve_both', {path: '{{ conflict_data.path }}'})" title="Keep both">
+            <button class="btn btn-sm" onclick="runGitAction('resolve_both', {path: '{{ conflict_data.path|escapejs }}'})" title="Keep both">
               Keep Both
             </button>
-            <button class="btn btn-sm" style="background:rgba(163,113,247,0.15); color:var(--accent-purple); border-color:var(--accent-purple);" onclick="requestAiResolve('{{ conflict_data.path }}')">
+            <button class="btn btn-sm" style="background:rgba(163,113,247,0.15); color:var(--accent-purple); border-color:var(--accent-purple);" onclick="requestAiResolve('{{ conflict_data.path|escapejs }}')">
               🤖 Resolve with Gemini
             </button>
           </div>
@@ -124,7 +124,7 @@
             <label class="form-label">Full File Editor (Edit &amp; Save to stage resolution)</label>
             <textarea id="customFileContent" rows="14" class="form-control font-mono" style="font-size:12px; line-height:1.4;">{{ conflict_data.raw_content }}</textarea>
             <div style="margin-top:8px; display:flex; justify-content:flex-end;">
-              <button class="btn btn-primary btn-sm" onclick="saveCustomResolution('{{ conflict_data.path }}')">💾 Save &amp; Mark Resolved</button>
+              <button class="btn btn-primary btn-sm" onclick="saveCustomResolution('{{ conflict_data.path|escapejs }}')">💾 Save &amp; Mark Resolved</button>
             </div>
           </div>
         </div>

@@ -1,14 +1,16 @@
 from typing import List, Optional
 from .runner import run_git, GitResult
 from .log import CommitEntry
+from ..security import validate_safe_git_ref
 
 
 def get_cherry_pick_candidates(from_branch: str, max_count: int = 30, cwd: Optional[str] = None) -> List[CommitEntry]:
     """
     Get commits present on `from_branch` that are not yet on current HEAD (`git log HEAD..from_branch`).
     """
+    safe_branch = validate_safe_git_ref(from_branch, "from_branch")
     fmt = "%H|%h|%an|%ae|%ar|%s"
-    cmd = ["log", f"--format={fmt}", f"-n{max_count}", f"HEAD..{from_branch}"]
+    cmd = ["log", f"--format={fmt}", f"-n{int(max_count)}", f"HEAD..{safe_branch}"]
     res = run_git(cmd, cwd=cwd)
     if not res.success or not res.stdout:
         return []

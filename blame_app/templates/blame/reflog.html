@@ -55,9 +55,9 @@
               </td>
               <td>
                 <div style="display:flex; gap:6px;">
-                  <button class="btn btn-sm" onclick="runGitAction('checkout_reflog', {selector: '{{ r.commit_hash }}'})" title="Checkout commit">Checkout</button>
-                  <button class="btn btn-sm" onclick="runGitAction('reset_reflog', {selector: '{{ r.commit_hash }}', mode: 'soft'})" title="Soft reset to this reflog entry">Soft Reset</button>
-                  <button class="btn btn-sm" onclick="runGitAction('create_branch', {name: 'rescue-{{ r.commit_hash }}', start_point: '{{ r.commit_hash }}'})" title="Create rescue branch">Rescue Branch</button>
+                  <button class="btn btn-sm" onclick="runGitAction('checkout_reflog', {selector: '{{ r.commit_hash|escapejs }}'})" title="Checkout commit">Checkout</button>
+                  <button class="btn btn-sm" onclick="runGitAction('reset_reflog', {selector: '{{ r.commit_hash|escapejs }}', mode: 'soft'})" title="Soft reset to this reflog entry">Soft Reset</button>
+                  <button class="btn btn-sm" onclick="runGitAction('create_branch', {name: 'rescue-{{ r.commit_hash|escapejs }}', start_point: '{{ r.commit_hash|escapejs }}'})" title="Create rescue branch">Rescue Branch</button>
                 </div>
               </td>
             </tr>

@@ -685,7 +685,12 @@ def cherry_pick_view(request):
         other_branches = [b.name for b in branches if not b.is_current]
         selected_branch = other_branches[0] if other_branches else ""
 
-    candidates = get_cherry_pick_candidates(selected_branch, cwd=repo_path) if selected_branch else []
+    candidates = []
+    if selected_branch:
+        try:
+            candidates = get_cherry_pick_candidates(selected_branch, cwd=repo_path)
+        except ValueError:
+            selected_branch = ""
 
     selected_hash = request.GET.get("commit", "")
     commit_diffs = []
@@ -884,9 +889,11 @@ def settings_view(request):
         repo_path = ""
 
     if request.method == "POST":
-        if not (request.user.is_superuser or request.user.is_staff or request.user.has_perm("blame_app.manage_settings")):
+        if not (request.user.is_superuser or request.user.has_perm("blame_app.manage_settings")):
             record_audit_event(request, "settings_update", "denied_forbidden")
             return HttpResponseForbidden("Forbidden: settings permission required.")
+
+        from .ai_engine.gemini_client import validate_model_id
 
         gemini_key = request.POST.get("gemini_api_key", "").strip()
         clear_gemini_key = request.POST.get("clear_gemini_api_key") == "on"
@@ -897,6 +904,12 @@ def settings_view(request):
             gemini_model = custom_model or "gemini-2.5-flash"
         else:
             gemini_model = gemini_model_choice or custom_model or "gemini-2.5-flash"
+
+        try:
+            gemini_model = validate_model_id(gemini_model)
+        except ValueError:
+            messages.error(request, "Invalid Gemini model identifier.")
+            return redirect("blame:settings")
 
         confirm_dest = request.POST.get("confirm_destructive") == "on"
         auto_scan = request.POST.get("auto_scan_secrets") == "on"
@@ -1359,6 +1372,8 @@ def api_ai_code_mentor_query(request):
 def api_ai_code_mentor_apply(request):
     """Apply suggested code directly to a repository file with strict realpath containment."""
     repo_path = _get_active_repo(request)
+    if not is_git_repo(repo_path):
+        return JsonResponse({"success": False, "error": "Active workspace directory is not a git repository."}, status=400)
     data = _parse_json_or_post(request)
 
     file_path = data.get("file_path", "").strip()
@@ -1763,6 +1778,8 @@ def api_test_ai(request):
 def api_save_workflow(request):
     """Save a GitHub Actions workflow safely inside .github/workflows/."""
     repo_path = _get_active_repo(request)
+    if not is_git_repo(repo_path):
+        return JsonResponse({"success": False, "error": "Active workspace directory is not a git repository."}, status=400)
     data = _parse_json_or_post(request)
 
     name = str(data.get("name", "ci")).strip()

@@ -20,15 +20,30 @@ from .ai_engine.agent_runner import (
     run_agent_turn,
     validate_agent_git_args,
 )
-from .ai_engine.gemini_client import GeminiClient
+from .ai_engine.gemini_client import GeminiClient, validate_model_id
 from .ai_engine.prompts import get_system_prompt
 from .git_engine.diff import parse_diff_output
-from .git_engine.secrets import redact_match, scan_diff_content
+from .git_engine.secrets import redact_match, scan_diff_content, scan_file_content
 from .models import AgentApproval, AuditLog, BlameConfig, UserRepositoryAccess
 
 
-def _create_operator(username: str, password: str = "Str0ng!Pass#2026", is_staff: bool = True) -> User:
-    return User.objects.create_user(username=username, password=password, is_staff=is_staff)
+def _grant_manage_settings(user: User) -> User:
+    from django.contrib.auth.models import Permission
+    perm = Permission.objects.get(codename="manage_settings", content_type__app_label="blame_app")
+    user.user_permissions.add(perm)
+    return user
+
+
+def _create_operator(
+    username: str,
+    password: str = "Str0ng!Pass#2026",
+    is_staff: bool = True,
+    can_manage_settings: bool = False,
+) -> User:
+    user = User.objects.create_user(username=username, password=password, is_staff=is_staff)
+    if can_manage_settings:
+        _grant_manage_settings(user)
+    return user
 
 
 class GitEngineTests(TestCase):
@@ -102,7 +117,7 @@ Then I will report back."""
 class ViewTests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.user = _create_operator("operator1")
+        self.user = _create_operator("operator1", can_manage_settings=True)
         self.client.force_login(self.user)
 
     def test_all_views_render(self):
@@ -211,8 +226,8 @@ class SecurityRegressionTests(TestCase):
             subprocess.run(["git", "add", "hello.py"], cwd=d, check=True)
             subprocess.run(["git", "commit", "-m", "init"], cwd=d, check=True, capture_output=True)
 
-        self.operator_a = _create_operator("op_a")
-        self.operator_b = _create_operator("op_b")
+        self.operator_a = _create_operator("op_a", can_manage_settings=True)
+        self.operator_b = _create_operator("op_b", can_manage_settings=False)
         self.unprivileged_user = User.objects.create_user("viewer", password="Str0ng!Pass#2026", is_staff=False)
 
     def tearDown(self):
@@ -744,3 +759,139 @@ class SecurityRegressionTests(TestCase):
                 res = c_test.test_connection()
                 self.assertFalse(res["success"])
                 self.assertNotIn(secret_trace, res["error"])
+
+    # Red-team remediation regressions
+    def test_secret_scanner_blocks_allowlist_wildcard_bypass_and_scans_lockfiles(self):
+        leaked_diff = (
+            "diff --git a/config.py b/config.py\n"
+            "--- a/config.py\n"
+            "+++ b/config.py\n"
+            "@@ -1,1 +1,2 @@\n"
+            '+AWS_KEY = "AKIAIOSFODNN7EXAMPLE"\n'
+        )
+        # Short strings, single chars, or pure wildcards must NOT bypass secret detection
+        findings = scan_diff_content(leaked_diff, allowlist=["a", "e", "*", "**", "AKIA", "*?*"])
+        self.assertGreaterEqual(len(findings), 1)
+
+        # Lockfiles must still be scanned for accidentally committed credentials
+        lock_findings = scan_file_content("poetry.lock", 'AWS_KEY = "AKIAIOSFODNN7EXAMPLE"\n')
+        self.assertGreaterEqual(len(lock_findings), 1)
+
+        # Specific >=6-char file match still works when legitimately allowlisted
+        allowed = scan_file_content("poetry.lock", 'AWS_KEY = "AKIAIOSFODNN7EXAMPLE"\n', allowlist=["poetry.lock"])
+        self.assertEqual(allowed, [])
+
+    def test_stage_hunk_rejects_injected_patch_newlines_and_invalid_headers(self):
+        with override_settings(APPROVED_WORKSPACE_ROOTS=[self.workspace_dir]):
+            client_a = self._login_into_repo(self.operator_a, self.repo_dir)
+            bad_payloads = [
+                {
+                    "action": "stage_hunk",
+                    "path": "hello.py",
+                    "hunk": {
+                        "header": "@@ -1,1 +1,1 @@\n+++ b/.git/hooks/pre-commit",
+                        "old_start": 1,
+                        "old_count": 1,
+                        "new_start": 1,
+                        "new_count": 1,
+                        "lines": [{"type": "add", "content": "print('hi')"}],
+                    },
+                },
+                {
+                    "action": "stage_hunk",
+                    "path": "hello.py",
+                    "hunk": {
+                        "header": "@@ -1,1 +1,1 @@",
+                        "old_start": 1,
+                        "old_count": 1,
+                        "new_start": 1,
+                        "new_count": 1,
+                        "lines": [{"type": "add", "content": "bad\n@@ -1,1 +1,1 @@"}],
+                    },
+                },
+                {
+                    "action": "stage_hunk",
+                    "path": "hello.py",
+                    "hunk": {
+                        "header": "INVALID HEADER",
+                        "old_start": 1,
+                        "old_count": 1,
+                        "new_start": 1,
+                        "new_count": 1,
+                        "lines": [{"type": "add", "content": "ok"}],
+                    },
+                },
+            ]
+            for payload in bad_payloads:
+                resp = client_a.post(reverse("blame:api_git_command"), json.dumps(payload), content_type="application/json")
+                self.assertEqual(resp.status_code, 400)
+                self.assertFalse(resp.json()["success"])
+
+    def test_gemini_model_id_and_settings_privilege_separation(self):
+        with self.assertRaises(ValueError):
+            validate_model_id("../../v1/evil?key=leak")
+        with self.assertRaises(ValueError):
+            validate_model_id("gemini-2.5-flash/../../../foo")
+        self.assertEqual(validate_model_id("gemini-2.5-flash"), "gemini-2.5-flash")
+
+        with override_settings(APPROVED_WORKSPACE_ROOTS=[self.workspace_dir]):
+            # Staff operator WITHOUT manage_settings must get 403 on settings POST
+            client_b = self._login_into_repo(self.operator_b, self.repo_dir)
+            denied_resp = client_b.post(
+                reverse("blame:settings"),
+                {"gemini_model": "gemini-2.5-pro", "secrets_allowlist": "**"},
+            )
+            self.assertEqual(denied_resp.status_code, 403)
+
+            # Staff operator WITH manage_settings can update valid model, but invalid model is rejected
+            client_a = self._login_into_repo(self.operator_a, self.repo_dir)
+            cfg_before = BlameConfig.get_solo().gemini_model
+            bad_model_resp = client_a.post(
+                reverse("blame:settings"),
+                {"gemini_model": "custom", "custom_gemini_model": "../../evil?x=1"},
+            )
+            self.assertEqual(bad_model_resp.status_code, 302)
+            self.assertEqual(BlameConfig.get_solo().gemini_model, cfg_before)
+
+    def test_template_xss_and_security_headers_enforced(self):
+        with override_settings(APPROVED_WORKSPACE_ROOTS=[self.workspace_dir]):
+            client_a = self._login_into_repo(self.operator_a, self.repo_dir)
+
+            # Security headers on normal HTML responses
+            dash_resp = client_a.get(reverse("blame:dashboard"))
+            self.assertEqual(dash_resp.status_code, 200)
+            self.assertIn("object-src 'none'", dash_resp["Content-Security-Policy"])
+            self.assertEqual(dash_resp["Cross-Origin-Opener-Policy"], "same-origin")
+            self.assertEqual(dash_resp["Referrer-Policy"], "same-origin")
+            self.assertIn("camera=()", dash_resp["Permissions-Policy"])
+
+            # Reflected XSS in timeline search query is safely encoded inside onclick
+            tl_resp = client_a.get(reverse("blame:timeline"), {"q": "';alert(1);//"})
+            self.assertEqual(tl_resp.status_code, 200)
+            tl_body = tl_resp.content.decode("utf-8")
+            self.assertNotIn("';alert(1);//'", tl_body)
+
+            # Stored template-literal XSS payload in repository file content is safe in staging & code_mentor
+            xss_file = os.path.join(self.repo_dir, "xss_test.js")
+            with open(xss_file, "w", encoding="utf-8") as f:
+                f.write("const x = `${alert(1)} </script>`;\n")
+            subprocess.run(["git", "add", "xss_test.js"], cwd=self.repo_dir, check=True)
+            subprocess.run(["git", "commit", "-m", "add xss file"], cwd=self.repo_dir, check=True, capture_output=True)
+            with open(xss_file, "a", encoding="utf-8") as f:
+                f.write("const y = `${prompt(2)}`;\n")
+
+            staging_resp = client_a.get(reverse("blame:staging"), {"file": "xss_test.js", "type": "unstaged"})
+            self.assertEqual(staging_resp.status_code, 200)
+            staging_body = staging_resp.content.decode("utf-8")
+            self.assertNotIn("header: `", staging_body)
+            self.assertNotIn("content: `", staging_body)
+
+            mentor_resp = client_a.get(reverse("blame:ai_code_mentor"), {"file": "xss_test.js"})
+            self.assertEqual(mentor_resp.status_code, 200)
+            mentor_body = mentor_resp.content.decode("utf-8")
+            self.assertIn('id="active-current-code-data"', mentor_body)
+            self.assertNotIn("let activeCurrentCode = `", mentor_body)
+
+            # Option-injection probe on cherry_pick_view branch parameter handles cleanly
+            cp_resp = client_a.get(reverse("blame:cherry_pick"), {"branch": "--upload-pack=evil"})
+            self.assertEqual(cp_resp.status_code, 200)

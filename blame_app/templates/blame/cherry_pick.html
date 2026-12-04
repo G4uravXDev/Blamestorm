@@ -64,7 +64,7 @@
                 </td>
                 <td style="font-size:11px; color:var(--text-muted);">{{ c.author_name }}</td>
                 <td>
-                  <button class="btn btn-primary btn-sm" onclick="if(confirm('Cherry-pick {{ c.short_hash }} into {{ repo_status.branch }}?')) runGitAction('cherry_pick', {commit: '{{ c.hash }}'})">
+                  <button class="btn btn-primary btn-sm" onclick="if(confirm('Cherry-pick {{ c.short_hash|escapejs }} into {{ repo_status.branch|escapejs }}?')) runGitAction('cherry_pick', {commit: '{{ c.hash|escapejs }}'})">
                     Pick
                   </button>
                 </td>
@@ -85,7 +85,7 @@
     <div class="card-header">
       <h3 class="card-title">🔍 Commit Preview</h3>
       {% if selected_hash %}
-        <button class="btn btn-primary btn-sm" onclick="runGitAction('cherry_pick', {commit: '{{ selected_hash }}'})">
+        <button class="btn btn-primary btn-sm" onclick="runGitAction('cherry_pick', {commit: '{{ selected_hash|escapejs }}'})">
           Apply Cherry-Pick
         </button>
       {% endif %}

@@ -50,7 +50,7 @@
         </thead>
         <tbody>
           {% for c in commits %}
-            <tr style="cursor:pointer; {% if selected_hash == c.hash or forloop.first and not selected_hash %}background:rgba(56,139,253,0.1);{% endif %}" onclick="window.location.href='?commit={{ c.hash }}{% if search_query %}&q={{ search_query }}{% endif %}'">
+            <tr style="cursor:pointer; {% if selected_hash == c.hash or forloop.first and not selected_hash %}background:rgba(56,139,253,0.1);{% endif %}" onclick="window.location.href='?commit={{ c.hash|urlencode|escapejs }}{% if search_query %}&q={{ search_query|urlencode|escapejs }}{% endif %}'">
               <td>
                 <span class="font-mono" style="color:var(--accent-blue); font-weight:600; font-size:12px;">
                   {{ c.short_hash }}
@@ -77,8 +77,8 @@
       <h3 class="card-title">🔍 Commit Inspection</h3>
       {% if commit_detail %}
         <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm" onclick="runGitAction('reset_soft', {target: '{{ commit_detail.commit.hash }}'})" title="Soft reset to this commit">Soft Reset</button>
-          <button class="btn btn-sm" onclick="runGitAction('create_branch', {name: 'branch-at-{{ commit_detail.commit.short_hash }}', start_point: '{{ commit_detail.commit.hash }}'})" title="Create branch here">Branch Here</button>
+          <button class="btn btn-sm" onclick="runGitAction('reset_soft', {target: '{{ commit_detail.commit.hash|escapejs }}'})" title="Soft reset to this commit">Soft Reset</button>
+          <button class="btn btn-sm" onclick="runGitAction('create_branch', {name: 'branch-at-{{ commit_detail.commit.short_hash|escapejs }}', start_point: '{{ commit_detail.commit.hash|escapejs }}'})" title="Create branch here">Branch Here</button>
         </div>
       {% endif %}
     </div>

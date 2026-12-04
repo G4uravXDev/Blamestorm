@@ -123,15 +123,27 @@ function renderSteps() {
   pipelineSteps.forEach((s, idx) => {
     const el = document.createElement('div');
     el.style = 'background:var(--bg-card); border:1px solid var(--border-color); border-radius:4px; padding:10px; display:flex; justify-content:space-between; align-items:center;';
-    el.innerHTML = `
-      <div>
-        <div style="font-size:13px; font-weight:600;">${idx+1}. ${s.name}</div>
-        <div class="font-mono" style="font-size:11px; color:var(--accent-cyan);">
-          ${s.uses ? 'uses: ' + s.uses : 'run: ' + s.run}
-        </div>
-      </div>
-      <button class="btn btn-danger btn-sm" onclick="removeStep(${s.id})">✕</button>
-    `;
+
+    const info = document.createElement('div');
+    const title = document.createElement('div');
+    title.style = 'font-size:13px; font-weight:600;';
+    title.textContent = `${idx + 1}. ${s.name}`;
+
+    const detail = document.createElement('div');
+    detail.className = 'font-mono';
+    detail.style = 'font-size:11px; color:var(--accent-cyan);';
+    detail.textContent = s.uses ? 'uses: ' + s.uses : 'run: ' + s.run;
+
+    info.appendChild(title);
+    info.appendChild(detail);
+
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-danger btn-sm';
+    btn.textContent = '✕';
+    btn.addEventListener('click', () => removeStep(s.id));
+
+    el.appendChild(info);
+    el.appendChild(btn);
     container.appendChild(el);
   });
   regenerateYaml();

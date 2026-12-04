@@ -127,7 +127,7 @@
                   <td class="font-mono" style="font-size:11px; color:var(--accent-cyan);">{{ t.commit_hash }}</td>
                   <td style="font-size:12px; color:var(--text-muted);">{{ t.message|default:"—" }}</td>
                   <td>
-                    <button class="btn btn-danger btn-sm" onclick="if(confirm('Delete tag {{ t.name }}?')) runGitAction('delete_tag', {name: '{{ t.name }}'})">Delete</button>
+                    <button class="btn btn-danger btn-sm" onclick="if(confirm('Delete tag {{ t.name|escapejs }}?')) runGitAction('delete_tag', {name: '{{ t.name|escapejs }}'})">Delete</button>
                   </td>
                 </tr>
               {% endfor %}

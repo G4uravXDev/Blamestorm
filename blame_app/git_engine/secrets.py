@@ -10,7 +10,7 @@ BINARY_EXTENSIONS = {
     "exe", "dll", "so", "dylib", "o", "a",
     "woff", "woff2", "ttf", "otf", "eot",
     "pdf", "doc", "docx", "xls", "xlsx",
-    "pyc", "class", "wasm", "lock"
+    "pyc", "class", "wasm",
 }
 
 
@@ -75,6 +75,22 @@ def redact_match(matched: str) -> str:
     return f"{s[:4]}****"
 
 
+def _is_finding_allowlisted(finding: SecretFinding, allowlist: List[str]) -> bool:
+    """Safely evaluate allowlist rules without broad substring/wildcard bypasses."""
+    import fnmatch
+
+    for raw_entry in allowlist:
+        entry = (raw_entry or "").strip()
+        # Reject short strings (<6 chars) or pure wildcard patterns that could disable scanning
+        if len(entry) < 6 or not entry.strip("*?[] "):
+            continue
+        if entry == finding.preview or entry == finding.file:
+            return True
+        if any(ch in entry for ch in "*?[]") and fnmatch.fnmatch(finding.file, entry):
+            return True
+    return False
+
+
 def scan_diff_content(diff: str, allowlist: Optional[List[str]] = None) -> List[SecretFinding]:
     """Scan only added lines in a unified diff string."""
     findings: List[SecretFinding] = []
@@ -115,7 +131,7 @@ def scan_diff_content(diff: str, allowlist: Optional[List[str]] = None) -> List[
     if allowlist:
         findings = [
             f for f in findings
-            if not any(a in f.preview or a in f.file or a in f.rule_name for a in allowlist)
+            if not _is_finding_allowlisted(f, allowlist)
         ]
 
     return findings
@@ -143,7 +159,7 @@ def scan_file_content(path: str, content: str, allowlist: Optional[List[str]] = 
     if allowlist:
         findings = [
             f for f in findings
-            if not any(a in f.preview or a in f.file or a in f.rule_name for a in allowlist)
+            if not _is_finding_allowlisted(f, allowlist)
         ]
 
     return findings

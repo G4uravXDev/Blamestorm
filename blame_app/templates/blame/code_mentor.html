@@ -680,9 +680,11 @@
   </div>
 </div>
 
+{{ file_content|json_script:"active-current-code-data" }}
 <script>
 let activeFilePath = "{{ file_path|escapejs }}";
-let activeCurrentCode = `{{ file_content|escapejs }}`;
+const _activeCurrentCodeEl = document.getElementById("active-current-code-data");
+let activeCurrentCode = _activeCurrentCodeEl ? JSON.parse(_activeCurrentCodeEl.textContent) : "";
 let activeSuggestedCode = "";
 let currentRepoPath = "{{ current_repo_path|escapejs }}";
 let cmdHistory = [];
@@ -690,7 +692,7 @@ let historyIndex = -1;
 
 function switchStudioFile(newPath) {
   if (!newPath) return;
-  window.location.href = `{% url 'blame:ai_code_mentor' %}?file=${encodeURIComponent(newPath)}&type={{ diff_type }}`;
+  window.location.href = `{% url 'blame:ai_code_mentor' %}?file=${encodeURIComponent(newPath)}&type={{ diff_type|urlencode|escapejs }}`;
 }
 
 function focusTerminal() {

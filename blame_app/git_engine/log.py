@@ -36,14 +36,16 @@ def get_commit_history(
     """
     Get commit log entries with structured fields.
     """
+    from ..security import validate_safe_git_ref
+
     fmt = "%H|%h|%an|%ae|%ar|%s|%D"
     cmd = ["log", f"--format={fmt}", f"-n{max_count}"]
 
     if search and search.strip():
-        cmd.extend(["--grep", search.strip(), "-i"])
+        cmd.extend([f"--grep={search.strip()}", "-i"])
 
     if branch:
-        cmd.append(branch)
+        cmd.append(validate_safe_git_ref(branch, "branch"))
 
     res = run_git(cmd, cwd=cwd)
     if not res.success or not res.stdout:
@@ -84,9 +86,12 @@ def get_commit_graph(max_count: int = 30, cwd: Optional[str] = None) -> str:
 
 def get_commit_details(commit_hash: str, cwd: Optional[str] = None) -> Optional[CommitDetail]:
     """Get complete details and diffs for a specific commit."""
+    from ..security import validate_safe_git_ref
+
+    safe_hash = validate_safe_git_ref(commit_hash, "commit hash")
     # Read commit metadata
     fmt = "%H|%h|%an|%ae|%ar|%s|%B"
-    meta_res = run_git(["show", "-s", f"--format={fmt}", commit_hash], cwd=cwd)
+    meta_res = run_git(["show", "-s", f"--format={fmt}", safe_hash], cwd=cwd)
     if not meta_res.success:
         return None
 

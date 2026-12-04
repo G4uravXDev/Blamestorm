@@ -45,9 +45,9 @@
                   <td class="font-mono" style="font-size:11px; color:var(--text-muted);">{{ r.push_url }}</td>
                   <td>
                     <div style="display:flex; gap:4px;">
-                      <button class="btn btn-sm" onclick="runGitAction('git_pull', {remote: '{{ r.name }}'})" title="Pull">⬇</button>
-                      <button class="btn btn-sm" onclick="runGitAction('git_push', {remote: '{{ r.name }}'})" title="Push">⬆</button>
-                      <button class="btn btn-danger btn-sm" onclick="if(confirm('Remove remote {{ r.name }}?')) runRemoveRemote('{{ r.name }}')" title="Remove">✕</button>
+                      <button class="btn btn-sm" onclick="runGitAction('git_pull', {remote: '{{ r.name|escapejs }}'})" title="Pull">⬇</button>
+                      <button class="btn btn-sm" onclick="runGitAction('git_push', {remote: '{{ r.name|escapejs }}'})" title="Push">⬆</button>
+                      <button class="btn btn-danger btn-sm" onclick="if(confirm('Remove remote {{ r.name|escapejs }}?')) runRemoveRemote('{{ r.name|escapejs }}')" title="Remove">✕</button>
                     </div>
                   </td>
                 </tr>
@@ -168,15 +168,19 @@ function runRemoveRemote(name) {
 
 function openGitHubPrUrl() {
   {% if remotes %}
-    let remoteUrl = '{{ remotes.0.fetch_url }}';
+    let remoteUrl = '{{ remotes.0.fetch_url|escapejs }}';
     // Convert git@github.com:owner/repo.git to https://github.com/owner/repo
     if (remoteUrl.startsWith('git@github.com:')) {
       remoteUrl = 'https://github.com/' + remoteUrl.replace('git@github.com:', '').replace('.git', '');
     } else if (remoteUrl.endsWith('.git')) {
       remoteUrl = remoteUrl.slice(0, -4);
     }
-    const prUrl = `${remoteUrl}/compare/main...{{ status.branch }}?expand=1`;
-    window.open(prUrl, '_blank');
+    if (!/^https?:\/\//i.test(remoteUrl)) {
+      showToast('Blocked unsafe remote URL scheme', 'error');
+      return;
+    }
+    const prUrl = `${remoteUrl}/compare/main...{{ status.branch|urlencode|escapejs }}?expand=1`;
+    window.open(prUrl, '_blank', 'noopener,noreferrer');
   {% else %}
     showToast('No remote configured', 'warning');
   {% endif %}

@@ -121,7 +121,7 @@
               </a>
               <div style="display:flex; align-items:center; gap:4px;">
                 <span class="badge badge-clean" style="font-size:10px;">{{ f.status }}</span>
-                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('unstage_file', {path: '{{ f.path }}'})" title="Unstage file">−</button>
+                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('unstage_file', {path: '{{ f.path|escapejs }}'})" title="Unstage file">−</button>
               </div>
             </div>
           {% endfor %}
@@ -150,8 +150,8 @@
               </a>
               <div style="display:flex; align-items:center; gap:4px;">
                 <span class="badge badge-dirty" style="font-size:10px;">{{ f.status }}</span>
-                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('stage_file', {path: '{{ f.path }}'})" title="Stage file">+</button>
-                <button class="btn btn-danger btn-sm" style="padding:1px 5px; font-size:11px;" onclick="if(confirm('Discard changes in {{ f.path }}?')) runGitAction('discard_file', {path: '{{ f.path }}', is_untracked: false})" title="Discard changes">✕</button>
+                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('stage_file', {path: '{{ f.path|escapejs }}'})" title="Stage file">+</button>
+                <button class="btn btn-danger btn-sm" style="padding:1px 5px; font-size:11px;" onclick="if(confirm('Discard changes in {{ f.path|escapejs }}?')) runGitAction('discard_file', {path: '{{ f.path|escapejs }}', is_untracked: false})" title="Discard changes">✕</button>
               </div>
             </div>
           {% endfor %}
@@ -179,8 +179,8 @@
                 {{ f.path }}
               </span>
               <div style="display:flex; align-items:center; gap:4px;">
-                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('stage_file', {path: '{{ f.path }}'})" title="Track & Stage">+</button>
-                <button class="btn btn-danger btn-sm" style="padding:1px 5px; font-size:11px;" onclick="if(confirm('Permanently delete {{ f.path }}?')) runGitAction('discard_file', {path: '{{ f.path }}', is_untracked: true})" title="Delete untracked file">✕</button>
+                <button class="btn btn-sm" style="padding:1px 5px; font-size:11px;" onclick="runGitAction('stage_file', {path: '{{ f.path|escapejs }}'})" title="Track & Stage">+</button>
+                <button class="btn btn-danger btn-sm" style="padding:1px 5px; font-size:11px;" onclick="if(confirm('Permanently delete {{ f.path|escapejs }}?')) runGitAction('discard_file', {path: '{{ f.path|escapejs }}', is_untracked: true})" title="Delete untracked file">✕</button>
               </div>
             </div>
           {% endfor %}
@@ -210,9 +210,9 @@
               <span style="color:var(--accent-green-bright); font-size:12px;">+{{ fd.additions }}</span>
               <span style="color:var(--accent-red); font-size:12px;">-{{ fd.deletions }}</span>
               {% if diff_type == 'unstaged' %}
-                <button class="btn btn-primary btn-sm" onclick="runGitAction('stage_file', {path: '{{ fd.path }}'})">Stage Whole File</button>
+                <button class="btn btn-primary btn-sm" onclick="runGitAction('stage_file', {path: '{{ fd.path|escapejs }}'})">Stage Whole File</button>
               {% else %}
-                <button class="btn btn-sm" onclick="runGitAction('unstage_file', {path: '{{ fd.path }}'})">Unstage Whole File</button>
+                <button class="btn btn-sm" onclick="runGitAction('unstage_file', {path: '{{ fd.path|escapejs }}'})">Unstage Whole File</button>
               {% endif %}
               <a href="{% url 'blame:ai_code_mentor' %}?file={{ fd.path }}&type={{ diff_type }}" class="btn btn-sm" style="background:rgba(137,87,229,0.18); border:1px solid var(--accent-purple); color:var(--accent-purple-bright); display:inline-flex; align-items:center;" title="Explain, troubleshoot, and update with AI Mentor">
                 <svg class="zit-icon zit-icon-xs" style="margin-right:5px;"><use href="#icon-mentor"></use></svg>AI Mentor
@@ -231,11 +231,11 @@
                   <span>{{ hunk.header }}</span>
                   <div>
                     {% if diff_type == 'unstaged' %}
-                      <button class="btn btn-sm" style="font-size:11px; padding:2px 8px;" onclick="stageSingleHunk('{{ fd.path }}', {{ forloop.counter0 }})">
+                      <button class="btn btn-sm" style="font-size:11px; padding:2px 8px;" onclick="stageSingleHunk('{{ fd.path|escapejs }}', {{ forloop.counter0 }})">
                         Stage Hunk #{{ forloop.counter }}
                       </button>
                     {% else %}
-                      <button class="btn btn-sm" style="font-size:11px; padding:2px 8px;" onclick="unstageSingleHunk('{{ fd.path }}', {{ forloop.counter0 }})">
+                      <button class="btn btn-sm" style="font-size:11px; padding:2px 8px;" onclick="unstageSingleHunk('{{ fd.path|escapejs }}', {{ forloop.counter0 }})">
                         Unstage Hunk #{{ forloop.counter }}
                       </button>
                     {% endif %}
@@ -279,17 +279,17 @@
 // Expose hunk data for JS staging
 const hunkStore = {
   {% for fd in file_diffs %}
-    "{{ fd.path }}": [
+    "{{ fd.path|escapejs }}": [
       {% for hunk in fd.hunks %}
         {
-          header: `{{ hunk.header|escapejs }}`,
+          header: "{{ hunk.header|escapejs }}",
           old_start: {{ hunk.old_start }},
           old_count: {{ hunk.old_count }},
           new_start: {{ hunk.new_start }},
           new_count: {{ hunk.new_count }},
           lines: [
             {% for l in hunk.lines %}
-              { type: "{{ l.line_type }}", content: `{{ l.content|escapejs }}` },
+              { type: "{{ l.line_type|escapejs }}", content: "{{ l.content|escapejs }}" },
             {% endfor %}
           ]
         },

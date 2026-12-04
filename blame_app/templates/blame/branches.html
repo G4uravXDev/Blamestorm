@@ -67,12 +67,12 @@
             <td>
               <div style="display:flex; gap:6px;">
                 {% if not b.is_current %}
-                  <button class="btn btn-sm" onclick="runGitAction('switch_branch', {name: '{{ b.name }}'})" title="Checkout this branch">Switch</button>
-                  <button class="btn btn-sm" onclick="promptMerge('{{ b.name }}')" title="Merge into {{ current_branch }}">Merge</button>
-                  <button class="btn btn-sm" onclick="promptRename('{{ b.name }}')" title="Rename branch">Rename</button>
-                  <button class="btn btn-danger btn-sm" onclick="promptDelete('{{ b.name }}', {{ b.is_remote|yesno:'true,false' }})" title="Delete branch">Delete</button>
+                  <button class="btn btn-sm" onclick="runGitAction('switch_branch', {name: '{{ b.name|escapejs }}'})" title="Checkout this branch">Switch</button>
+                  <button class="btn btn-sm" onclick="promptMerge('{{ b.name|escapejs }}')" title="Merge into {{ current_branch }}">Merge</button>
+                  <button class="btn btn-sm" onclick="promptRename('{{ b.name|escapejs }}')" title="Rename branch">Rename</button>
+                  <button class="btn btn-danger btn-sm" onclick="promptDelete('{{ b.name|escapejs }}', {{ b.is_remote|yesno:'true,false' }})" title="Delete branch">Delete</button>
                 {% else %}
-                  <button class="btn btn-sm" onclick="promptRename('{{ b.name }}')" title="Rename current branch">Rename</button>
+                  <button class="btn btn-sm" onclick="promptRename('{{ b.name|escapejs }}')" title="Rename current branch">Rename</button>
                 {% endif %}
               </div>
             </td>

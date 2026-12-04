@@ -271,13 +271,27 @@ def discard_file_changes(path: str, is_untracked: bool = False, cwd: Optional[st
         return run_git(["checkout", "HEAD", "--", rel_path], cwd=root)
 
 
+_HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@[^\r\n]*$")
+
+
 def build_hunk_patch(file_path: str, hunk: Hunk) -> str:
-    """Construct a minimal patch string for a single hunk."""
-    if "\n" in file_path or "\r" in file_path:
-        raise PathContainmentError("Invalid newline in file path.")
+    """Construct a validated minimal patch string for a single hunk."""
+    if "\n" in file_path or "\r" in file_path or "\x00" in file_path:
+        raise PathContainmentError("Invalid newline or null byte in file path.")
+    header_line = str(hunk.header or "")
+    if "\n" in header_line or "\r" in header_line or not _HUNK_HEADER_RE.match(header_line):
+        raise PathContainmentError("Invalid hunk header format.")
     norm = file_path.replace("\\", "/")
-    header = f"--- a/{norm}\n+++ b/{norm}\n{hunk.header}\n"
-    lines = "\n".join(l.content for l in hunk.lines) + "\n"
+    header = f"--- a/{norm}\n+++ b/{norm}\n{header_line}\n"
+    validated_lines = []
+    for l in hunk.lines:
+        c = str(l.content or "")
+        if "\n" in c or "\r" in c:
+            raise PathContainmentError("Invalid newline inside diff line content.")
+        if not c or c[0] not in (" ", "+", "-"):
+            raise PathContainmentError("Invalid diff line prefix.")
+        validated_lines.append(c)
+    lines = "\n".join(validated_lines) + "\n"
     return header + lines
 
 

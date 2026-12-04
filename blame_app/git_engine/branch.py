@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import List, Optional
 from .runner import run_git, GitResult
+from ..security import validate_safe_git_ref
 
 
 @dataclass
@@ -62,45 +63,47 @@ def get_current_branch(cwd: Optional[str] = None) -> str:
 
 def create_branch(name: str, start_point: Optional[str] = None, checkout: bool = True, cwd: Optional[str] = None) -> GitResult:
     """Create a new branch and optionally switch to it."""
+    safe_name = validate_safe_git_ref(name, "branch")
     if checkout:
-        cmd = ["checkout", "-b", name]
+        cmd = ["checkout", "-b", safe_name]
     else:
-        cmd = ["branch", name]
+        cmd = ["branch", safe_name]
     if start_point:
-        cmd.append(start_point)
+        cmd.append(validate_safe_git_ref(start_point, "start_point"))
     return run_git(cmd, cwd=cwd)
 
 
 def switch_branch(name: str, cwd: Optional[str] = None) -> GitResult:
     """Switch/checkout branch."""
-    # Strip origin/ if user wants to checkout a remote branch locally
-    target = name
-    if name.startswith("origin/"):
-        local_name = name[len("origin/"):]
-        return run_git(["checkout", "--track", name], cwd=cwd)
-    return run_git(["checkout", target], cwd=cwd)
+    safe_name = validate_safe_git_ref(name, "branch")
+    if safe_name.startswith("origin/"):
+        return run_git(["checkout", "--track", safe_name], cwd=cwd)
+    return run_git(["checkout", safe_name], cwd=cwd)
 
 
 def delete_branch(name: str, force: bool = False, is_remote: bool = False, cwd: Optional[str] = None) -> GitResult:
     """Delete a branch (safely with -d or forced with -D)."""
+    safe_name = validate_safe_git_ref(name, "branch")
     if is_remote:
-        # e.g. origin/feature -> push origin --delete feature
-        parts = name.split("/", 1)
-        remote = parts[0]
-        remote_branch = parts[1] if len(parts) > 1 else name
-        return run_git(["push", remote, "--delete", remote_branch], cwd=cwd)
+        parts = safe_name.split("/", 1)
+        remote = validate_safe_git_ref(parts[0], "remote")
+        remote_branch = validate_safe_git_ref(parts[1], "remote_branch") if len(parts) > 1 else safe_name
+        return run_git(["push", remote, "--delete", "--", remote_branch], cwd=cwd)
 
     flag = "-D" if force else "-d"
-    return run_git(["branch", flag, name], cwd=cwd)
+    return run_git(["branch", flag, "--", safe_name], cwd=cwd)
 
 
 def rename_branch(old_name: str, new_name: str, cwd: Optional[str] = None) -> GitResult:
     """Rename a branch."""
-    return run_git(["branch", "-m", old_name, new_name], cwd=cwd)
+    safe_old = validate_safe_git_ref(old_name, "old_name")
+    safe_new = validate_safe_git_ref(new_name, "new_name")
+    return run_git(["branch", "-m", "--", safe_old, safe_new], cwd=cwd)
 
 
 def merge_branch(branch_name: str, no_ff: bool = False, squash: bool = False, message: Optional[str] = None, cwd: Optional[str] = None) -> GitResult:
     """Merge a branch into the current HEAD."""
+    safe_branch = validate_safe_git_ref(branch_name, "branch")
     cmd = ["merge"]
     if no_ff:
         cmd.append("--no-ff")
@@ -108,5 +111,5 @@ def merge_branch(branch_name: str, no_ff: bool = False, squash: bool = False, me
         cmd.append("--squash")
     if message:
         cmd.extend(["-m", message])
-    cmd.append(branch_name)
+    cmd.append(safe_branch)
     return run_git(cmd, cwd=cwd)

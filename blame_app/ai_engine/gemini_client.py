@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 from typing import Optional, List, Dict, Any
 from .prompts import get_system_prompt, format_context
 
@@ -8,6 +9,15 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-2.5-flash"
 FALLBACK_MODEL = "gemini-1.5-flash"
+_MODEL_ID_RE = re.compile(r"^(?:tunedModels/)?[A-Za-z0-9._-]{1,128}$")
+
+
+def validate_model_id(model: str) -> str:
+    """Strictly validate Gemini model identifier to prevent URL path/query injection."""
+    cleaned = (model or DEFAULT_MODEL).strip()
+    if not _MODEL_ID_RE.match(cleaned) or ".." in cleaned:
+        raise ValueError("Invalid Gemini model identifier format.")
+    return cleaned
 
 
 class GeminiClient:
@@ -74,7 +84,7 @@ class GeminiClient:
                 "Gemini API key is not configured. Please add your key in the Settings page or export GEMINI_API_KEY."
             )
 
-        target_model = model or self.model
+        target_model = validate_model_id(model or self.model)
 
         # 1. Try google.genai SDK
         if self._sdk_client:

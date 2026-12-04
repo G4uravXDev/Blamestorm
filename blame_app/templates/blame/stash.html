@@ -74,7 +74,7 @@
                     <div style="display:flex; gap:4px;">
                       <button class="btn btn-sm" onclick="runGitAction('stash_pop', {index: {{ s.index }}})" title="Pop (apply & drop)">Pop</button>
                       <button class="btn btn-sm" onclick="runGitAction('stash_apply', {index: {{ s.index }}})" title="Apply without removing">Apply</button>
-                      <button class="btn btn-danger btn-sm" onclick="if(confirm('Drop {{ s.selector }}?')) runGitAction('stash_drop', {index: {{ s.index }}})" title="Drop stash">Drop</button>
+                      <button class="btn btn-danger btn-sm" onclick="if(confirm('Drop {{ s.selector|escapejs }}?')) runGitAction('stash_drop', {index: {{ s.index }}})" title="Drop stash">Drop</button>
                     </div>
                   </td>
                 </tr>
