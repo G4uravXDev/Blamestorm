@@ -21,10 +21,23 @@
         {% csrf_token %}
 
         <div class="form-group">
-          <label class="form-label">Google Gemini API Key</label>
-          <input type="password" name="gemini_api_key" id="geminiApiKey" class="form-control font-mono" value="{{ config.gemini_api_key }}" placeholder="AIzaSy...">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">Google Gemini API Key</label>
+            {% if gemini_key_configured %}
+              <span class="badge badge-clean" style="font-size:11px;">Configured ({{ gemini_key_source }})</span>
+            {% else %}
+              <span class="badge badge-dirty" style="font-size:11px;">Not Configured</span>
+            {% endif %}
+          </div>
+          <input type="password" name="gemini_api_key" id="geminiApiKey" class="form-control font-mono" value="" autocomplete="new-password" placeholder="{% if gemini_key_configured %}Stored securely (leave blank to keep, or paste new key to rotate){% else %}AIzaSy...{% endif %}">
+          {% if gemini_key_configured %}
+          <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
+            <input type="checkbox" name="clear_gemini_api_key" id="clearGeminiApiKey">
+            <label for="clearGeminiApiKey" style="font-size:11.5px; color:var(--text-muted); cursor:pointer;">Clear stored API key on save</label>
+          </div>
+          {% endif %}
           <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">
-            Get a free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio ↗</a>. Alternatively, set <code>GEMINI_API_KEY</code> in your environment.
+            Get a free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio ↗</a>. Alternatively, set <code>GEMINI_API_KEY</code> in your environment. Stored keys are encrypted at rest and never sent back to the browser.
           </div>
         </div>
 
@@ -175,7 +188,10 @@ async function testGeminiConnection() {
   try {
     const res = await fetch('/api/test-ai/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
       body: JSON.stringify({
         api_key: apiKey,
         model: chosenModel

@@ -1,7 +1,16 @@
 /**
- * zit — AI-powered Git & GitHub Manager (Django Edition)
- * Global JavaScript helper & keyboard shortcuts
+ * Blamestorm — AI-powered Git & GitHub Manager (Django Edition)
+ * Global JavaScript helper, CSRF support, & keyboard shortcuts
  */
+
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta && meta.content && meta.content !== "NOTPROVIDED") {
+    return meta.content;
+  }
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
 
 document.addEventListener("DOMContentLoaded", function () {
   // Initialize collapsible sidebar state
@@ -156,7 +165,10 @@ async function runGitAction(action, payload = {}, reloadOnSuccess = true) {
   try {
     const res = await fetch("/api/git-command/", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken()
+      },
       body: JSON.stringify({ action: action, ...payload })
     });
     const data = await res.json();
@@ -198,7 +210,9 @@ function showToast(message, type = "info") {
   toast.style.maxWidth = "420px";
   toast.style.boxShadow = "0 8px 16px rgba(0,0,0,0.5)";
   toast.style.margin = "0";
-  toast.innerHTML = `<span>${message}</span>`;
+  const span = document.createElement("span");
+  span.textContent = String(message);
+  toast.appendChild(span);
 
   toastContainer.appendChild(toast);
   setTimeout(() => {
@@ -211,7 +225,10 @@ async function switchRepository(path) {
   try {
     const res = await fetch("/api/switch-repo/", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken()
+      },
       body: JSON.stringify({ path: path })
     });
     const data = await res.json();

@@ -4,6 +4,11 @@ from . import views
 app_name = "blame"
 
 urlpatterns = [
+    # Authentication & Initial Operator Setup
+    path("setup/", views.setup_view, name="setup"),
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+
     # UI Views
     path("", views.dashboard_view, name="dashboard"),
     path("staging/", views.staging_view, name="staging"),

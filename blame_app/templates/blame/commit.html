@@ -114,11 +114,8 @@
         </div>
 
         {% if secrets_found %}
-        <div class="form-group" style="background:rgba(248,81,73,0.1); border:1px solid var(--accent-red); padding:10px; border-radius:var(--radius-sm); display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" name="bypass_secrets" id="bypassSecrets">
-          <label for="bypassSecrets" style="font-size:12px; color:var(--accent-red); font-weight:600; cursor:pointer;">
-            I have reviewed the secret warnings and choose to bypass them
-          </label>
+        <div class="form-group" style="background:rgba(248,81,73,0.1); border:1px solid var(--accent-red); padding:10px 12px; border-radius:var(--radius-sm); font-size:12px; color:var(--accent-red); font-weight:600;">
+          Commit blocked: {{ secrets_found|length }} potential secret(s) detected in staged changes. Remove or add valid false positives to the Settings allowlist before committing.
         </div>
         {% endif %}
 
@@ -200,7 +197,10 @@ async function requestAiCommitSuggestions() {
   list.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">Consulting Gemini API...</div>';
 
   try {
-    const res = await fetch('/api/ai-commit/', { method: 'POST' });
+    const res = await fetch('/api/ai-commit/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCsrfToken() }
+    });
     const data = await res.json();
     spinner.style.display = 'none';
 

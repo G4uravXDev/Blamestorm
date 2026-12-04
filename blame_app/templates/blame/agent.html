@@ -165,7 +165,10 @@
     try {
       const res = await fetch('/api/agent-turn/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
         body: JSON.stringify({ intent: text })
       });
       const data = await res.json();
@@ -224,31 +227,59 @@
   }
 
   async function approveCommand() {
-    if (!pendingCommandData) return;
+    if (!pendingCommandData || !pendingCommandData.approval_id) return;
+    const approvedCmd = pendingCommandData.command;
+    const approvalId = pendingCommandData.approval_id;
     document.getElementById('approvalBanner').style.display = 'none';
 
     try {
       const res = await fetch('/api/agent-approve/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
         body: JSON.stringify({
-          command: pendingCommandData.command,
-          args: pendingCommandData.args
+          approval_id: approvalId,
+          decision: 'approve'
         })
       });
       const data = await res.json();
-      appendToolBubble(pendingCommandData.command, data.stdout || data.stderr, 'DESTRUCTIVE', data.success ? 'success' : 'failed');
+      appendToolBubble(
+        approvedCmd,
+        data.stdout || data.stderr || data.error,
+        pendingCommandData.safety_level || 'AUTHORIZED',
+        data.success ? 'success' : 'failed'
+      );
       pendingCommandData = null;
 
-      // Continue agent loop after approval
-      sendAgentMessageFollowup('Command approved and executed. Please review result and continue if needed.');
+      if (data.success) {
+        sendAgentMessageFollowup('Command approved and executed. Please review result and continue if needed.');
+      } else {
+        showToast(data.error || 'Command failed', 'danger');
+      }
     } catch (err) {
       showToast('Failed to execute command: ' + err, 'danger');
     }
   }
 
-  function rejectCommand() {
+  async function rejectCommand() {
     document.getElementById('approvalBanner').style.display = 'none';
+    if (pendingCommandData && pendingCommandData.approval_id) {
+      try {
+        await fetch('/api/agent-approve/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify({
+            approval_id: pendingCommandData.approval_id,
+            decision: 'reject'
+          })
+        });
+      } catch (e) {}
+    }
     pendingCommandData = null;
     appendBubble('agent', 'Operation cancelled by user.');
   }
@@ -268,10 +299,19 @@
     const header = role === 'user' ? 'You' : '<svg class="zit-icon zit-icon-xs" style="margin-right:4px;"><use href="#icon-agent"></use></svg> Blamestorm Agent';
     const color = role === 'user' ? 'var(--accent-cyan)' : 'var(--accent-green-bright)';
 
-    div.innerHTML = `
-    <div style="font-size:11px; color:${color}; margin-bottom:2px; font-weight:600;">${header}</div>
-    <div style="white-space:pre-wrap;">${content}</div>
-  `;
+    const headerDiv = document.createElement('div');
+    headerDiv.style.fontSize = '11px';
+    headerDiv.style.color = color;
+    headerDiv.style.marginBottom = '2px';
+    headerDiv.style.fontWeight = '600';
+    headerDiv.innerHTML = header;
+
+    const bodyDiv = document.createElement('div');
+    bodyDiv.style.whiteSpace = 'pre-wrap';
+    bodyDiv.textContent = String(content || '');
+
+    div.appendChild(headerDiv);
+    div.appendChild(bodyDiv);
     container.appendChild(div);
     return id;
   }
@@ -280,19 +320,43 @@
     const container = document.getElementById('chatMessages');
     const div = document.createElement('div');
     div.className = 'chat-bubble chat-tool';
-    div.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-      <span style="color:var(--accent-cyan); font-weight:600;">$ ${command}</span>
-      <span class="badge" style="font-size:10px;">${safety}</span>
-    </div>
-    <pre style="color:var(--text-muted); margin:0; overflow-x:auto;">${output || '(exit code 0)'}</pre>
-  `;
+
+    const topRow = document.createElement('div');
+    topRow.style.display = 'flex';
+    topRow.style.justifyContent = 'space-between';
+    topRow.style.alignItems = 'center';
+    topRow.style.marginBottom = '4px';
+
+    const cmdSpan = document.createElement('span');
+    cmdSpan.style.color = 'var(--accent-cyan)';
+    cmdSpan.style.fontWeight = '600';
+    cmdSpan.textContent = '$ ' + String(command || '');
+
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = 'badge';
+    badgeSpan.style.fontSize = '10px';
+    badgeSpan.textContent = String(safety || '');
+
+    topRow.appendChild(cmdSpan);
+    topRow.appendChild(badgeSpan);
+
+    const pre = document.createElement('pre');
+    pre.style.color = 'var(--text-muted)';
+    pre.style.margin = '0';
+    pre.style.overflowX = 'auto';
+    pre.textContent = output || '(exit code 0)';
+
+    div.appendChild(topRow);
+    div.appendChild(pre);
     container.appendChild(div);
   }
 
   async function resetAgentConversation() {
     if (confirm('Clear chat history?')) {
-      await fetch('/api/agent-reset/', { method: 'POST' });
+      await fetch('/api/agent-reset/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
       window.location.reload();
     }
   }

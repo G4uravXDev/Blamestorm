@@ -2,6 +2,7 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Optional
 from .runner import run_git, GitResult, get_repo_root
+from ..security import resolve_safe_repo_path, atomic_write_text
 
 
 @dataclass
@@ -166,8 +167,11 @@ def parse_conflict_markers(content: str) -> List[ConflictRegion]:
 def get_conflict_file(file_path: str, cwd: Optional[str] = None) -> Optional[ConflictFile]:
     """Read conflicted file and parse conflict regions."""
     root = get_repo_root(cwd) or cwd or "."
-    full_path = os.path.join(root, file_path)
-    if not os.path.exists(full_path):
+    try:
+        full_path = resolve_safe_repo_path(root, file_path, must_exist=True)
+    except Exception:
+        return None
+    if not os.path.isfile(full_path):
         return None
 
     try:
@@ -188,26 +192,34 @@ def get_conflict_file(file_path: str, cwd: Optional[str] = None) -> Optional[Con
 
 def resolve_ours(file_path: str, cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by checking out current (ours) version and staging."""
-    checkout_res = run_git(["checkout", "--ours", "--", file_path], cwd=cwd)
+    root = get_repo_root(cwd) or cwd or "."
+    full_path = resolve_safe_repo_path(root, file_path)
+    rel_path = os.path.relpath(full_path, os.path.realpath(root))
+    checkout_res = run_git(["checkout", "--ours", "--", rel_path], cwd=root)
     if not checkout_res.success:
         return checkout_res
-    return run_git(["add", "--", file_path], cwd=cwd)
+    return run_git(["add", "--", rel_path], cwd=root)
 
 
 def resolve_theirs(file_path: str, cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by checking out incoming (theirs) version and staging."""
-    checkout_res = run_git(["checkout", "--theirs", "--", file_path], cwd=cwd)
+    root = get_repo_root(cwd) or cwd or "."
+    full_path = resolve_safe_repo_path(root, file_path)
+    rel_path = os.path.relpath(full_path, os.path.realpath(root))
+    checkout_res = run_git(["checkout", "--theirs", "--", rel_path], cwd=root)
     if not checkout_res.success:
         return checkout_res
-    return run_git(["add", "--", file_path], cwd=cwd)
+    return run_git(["add", "--", rel_path], cwd=root)
 
 
 def resolve_both(file_path: str, keep_order: str = "current_first", cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by keeping both current and incoming content, then staging."""
     root = get_repo_root(cwd) or cwd or "."
-    full_path = os.path.join(root, file_path)
-    if not os.path.exists(full_path):
-        return GitResult(False, "", f"File {file_path} not found", 1, [])
+    try:
+        full_path = resolve_safe_repo_path(root, file_path, must_exist=True)
+    except Exception as e:
+        return GitResult(False, "", str(e), 1, [])
+    rel_path = os.path.relpath(full_path, os.path.realpath(root))
 
     try:
         with open(full_path, "r", encoding="utf-8", errors="replace") as f:
@@ -247,10 +259,8 @@ def resolve_both(file_path: str, keep_order: str = "current_first", cwd: Optiona
             new_lines.append(line)
             i += 1
 
-        with open(full_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(new_lines) + "\n")
-
-        return run_git(["add", "--", file_path], cwd=cwd)
+        atomic_write_text(full_path, "\n".join(new_lines) + "\n")
+        return run_git(["add", "--", rel_path], cwd=root)
     except Exception as e:
         return GitResult(False, "", str(e), 1, [])
 
@@ -258,11 +268,11 @@ def resolve_both(file_path: str, keep_order: str = "current_first", cwd: Optiona
 def resolve_custom(file_path: str, resolved_content: str, cwd: Optional[str] = None) -> GitResult:
     """Save custom resolved content (e.g. from Gemini AI) and stage the file."""
     root = get_repo_root(cwd) or cwd or "."
-    full_path = os.path.join(root, file_path)
     try:
-        with open(full_path, "w", encoding="utf-8") as f:
-            f.write(resolved_content)
-        return run_git(["add", "--", file_path], cwd=cwd)
+        full_path = resolve_safe_repo_path(root, file_path)
+        rel_path = os.path.relpath(full_path, os.path.realpath(root))
+        atomic_write_text(full_path, resolved_content)
+        return run_git(["add", "--", rel_path], cwd=root)
     except Exception as e:
         return GitResult(False, "", str(e), 1, [])
 

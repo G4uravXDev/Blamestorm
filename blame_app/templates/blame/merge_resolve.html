@@ -153,7 +153,10 @@ async function requestAiResolve(path) {
   try {
     const res = await fetch('/api/ai-resolve/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
       body: JSON.stringify({ path: path })
     });
     const data = await res.json();

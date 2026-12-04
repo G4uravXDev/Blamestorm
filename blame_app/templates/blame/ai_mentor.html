@@ -160,7 +160,10 @@ async function runMentorQuery() {
   try {
     const res = await fetch('/api/ai-mentor/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
       body: JSON.stringify({
         query_type: currentMode,
         question: question

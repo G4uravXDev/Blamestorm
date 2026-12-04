@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+import os
 from typing import List, Optional
-from .runner import run_git, GitResult
+from .runner import run_git, GitResult, get_repo_root
+from ..security import resolve_safe_repo_path, validate_safe_git_ref
 
 
 @dataclass
@@ -27,7 +29,11 @@ def reset_hard(target: str = "HEAD~1", cwd: Optional[str] = None) -> GitResult:
 
 def restore_file(file_path: str, source: str = "HEAD", cwd: Optional[str] = None) -> GitResult:
     """Restore working tree file to a specific commit or HEAD."""
-    return run_git(["checkout", source, "--", file_path], cwd=cwd)
+    root = get_repo_root(cwd) or cwd or "."
+    full_path = resolve_safe_repo_path(root, file_path)
+    rel_path = os.path.relpath(full_path, os.path.realpath(root))
+    safe_source = validate_safe_git_ref(source, "source")
+    return run_git(["checkout", safe_source, "--", rel_path], cwd=root)
 
 
 def clean_untracked(cwd: Optional[str] = None) -> GitResult:

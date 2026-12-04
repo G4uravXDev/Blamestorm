@@ -1,74 +1,288 @@
-import os
 import json
 import logging
-from django.shortcuts import render, redirect
-from django.http import JsonResponse, HttpResponseBadRequest
-from django.views.decorators.csrf import csrf_exempt
-from django.contrib import messages
+import os
+import re
+import shlex
+import uuid
 
-from .models import BlameConfig, WorkflowPreset, AgentMessage
-from .git_engine.runner import run_git, get_repo_root, is_git_repo, init_repo
-from .git_engine.status import get_status
-from .git_engine.diff import (
-    get_staged_diff, get_unstaged_diff, get_raw_staged_diff, get_raw_unstaged_diff,
-    get_commit_diff, get_staged_stat, get_unstaged_stat, stage_file, unstage_file, stage_all,
-    unstage_all, discard_file_changes, stage_hunk, unstage_hunk
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_http_methods, require_POST
+
+from .ai_engine.agent_runner import (
+    check_commit_or_stage_secrets,
+    classify_command_safety,
+    run_agent_turn,
+    validate_agent_git_args,
+)
+from .ai_engine.gemini_client import GeminiClient, get_ai_client
+from .git_engine.bisect import (
+    bisect_bad,
+    bisect_good,
+    bisect_reset,
+    bisect_skip,
+    bisect_start,
+    get_bisect_status,
 )
 from .git_engine.branch import (
-    get_branches, get_current_branch, create_branch, switch_branch,
-    delete_branch, rename_branch, merge_branch
-)
-from .git_engine.log import get_commit_history, get_commit_graph, get_commit_details
-from .git_engine.time_travel import (
-    reset_soft, reset_mixed, reset_hard, restore_file, clean_untracked,
-    get_tags, create_tag, delete_tag
-)
-from .git_engine.reflog import get_reflog, checkout_reflog, reset_to_reflog
-from .git_engine.stash import (
-    get_stashes, stash_save, stash_pop, stash_apply, stash_drop, stash_clear, get_stash_diff
-)
-from .git_engine.merge import (
-    get_merge_state, get_conflicted_files, get_conflict_file,
-    resolve_ours, resolve_theirs, resolve_both, resolve_custom,
-    abort_merge, continue_merge
-)
-from .git_engine.bisect import (
-    get_bisect_status, bisect_start, bisect_good, bisect_bad, bisect_skip, bisect_reset
+    create_branch,
+    delete_branch,
+    get_branches,
+    get_current_branch,
+    merge_branch,
+    rename_branch,
+    switch_branch,
 )
 from .git_engine.cherry_pick import (
-    get_cherry_pick_candidates, cherry_pick, cherry_pick_continue, cherry_pick_abort
+    cherry_pick,
+    cherry_pick_abort,
+    cherry_pick_continue,
+    get_cherry_pick_candidates,
 )
-from .git_engine.remote import get_remotes, add_remote, remove_remote, fetch_remote, pull, push, sync
-from .git_engine.secrets import scan_diff_content, scan_file_content
-
-from .ai_engine.gemini_client import get_ai_client, GeminiClient
-from .ai_engine.agent_runner import run_agent_turn, classify_command_safety
+from .git_engine.diff import (
+    discard_file_changes,
+    get_commit_diff,
+    get_raw_staged_diff,
+    get_raw_unstaged_diff,
+    get_staged_diff,
+    get_staged_stat,
+    get_unstaged_diff,
+    get_unstaged_stat,
+    stage_all,
+    stage_file,
+    stage_hunk,
+    unstage_all,
+    unstage_file,
+    unstage_hunk,
+)
+from .git_engine.log import get_commit_details, get_commit_graph, get_commit_history
+from .git_engine.merge import (
+    abort_merge,
+    continue_merge,
+    get_conflict_file,
+    get_conflicted_files,
+    get_merge_state,
+    resolve_both,
+    resolve_custom,
+    resolve_ours,
+    resolve_theirs,
+)
+from .git_engine.reflog import checkout_reflog, get_reflog, reset_to_reflog
+from .git_engine.remote import fetch_remote, get_remotes, pull, push, sync
+from .git_engine.runner import get_repo_root, init_repo, is_git_repo, run_git
+from .git_engine.secrets import scan_diff_content
+from .git_engine.stash import (
+    get_stashes,
+    get_stash_diff,
+    stash_apply,
+    stash_clear,
+    stash_drop,
+    stash_pop,
+    stash_save,
+)
+from .git_engine.status import get_status
+from .git_engine.time_travel import (
+    clean_untracked,
+    create_tag,
+    delete_tag,
+    get_tags,
+    reset_hard,
+    reset_mixed,
+    reset_soft,
+    restore_file,
+)
+from .models import AgentApproval, AgentMessage, BlameConfig, UserRepositoryAccess, WorkflowPreset
+from .security import (
+    PathContainmentError,
+    atomic_write_text,
+    rate_limit,
+    record_audit_event,
+    require_operator_api,
+    resolve_safe_repo_path,
+    resolve_safe_workflow_path,
+    resolve_safe_workspace_repo,
+    user_has_operator_access,
+    validate_safe_git_ref,
+)
 
 logger = logging.getLogger(__name__)
 
 
+def _parse_json_or_post(request):
+    """Safely parse JSON payload or fall back to form POST data."""
+    if request.content_type and "application/json" in request.content_type:
+        return json.loads(request.body.decode("utf-8") or "{}")
+    if request.body:
+        try:
+            return json.loads(request.body.decode("utf-8"))
+        except Exception:
+            pass
+    return request.POST
+
+
+_SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _sanitize_session_id(raw_sid: str) -> str:
+    sid = str(raw_sid or "default").strip()
+    return sid if _SESSION_ID_RE.match(sid) else "default"
+
+
+def _is_repo_path_allowed(candidate_path: str, user=None) -> bool:
+    """
+    Enforce workspace-root containment, symlink rejection, and optional
+    per-user repository authorization (UserRepositoryAccess).
+    """
+    allowed_roots = list(getattr(settings, "APPROVED_WORKSPACE_ROOTS", []) or [])
+    try:
+        real_candidate = resolve_safe_workspace_repo(candidate_path, allowed_roots)
+    except PathContainmentError:
+        return False
+
+    if user and getattr(user, "is_authenticated", False) and not user.is_superuser:
+        user_acls = list(
+            UserRepositoryAccess.objects.filter(user=user).values_list("repo_path", flat=True)
+        )
+        if user_acls or getattr(settings, "BLAMESTORM_STRICT_USER_REPO_ACL", False):
+            for acl_root in user_acls:
+                try:
+                    real_acl = os.path.realpath(acl_root)
+                    if os.path.commonpath([real_acl, real_candidate]) == real_acl:
+                        return True
+                except ValueError:
+                    continue
+            return False
+
+    return True
+
+
 def _get_active_repo(request):
-    """Retrieve verified active repository path from session or environment."""
+    """Retrieve verified active repository path bound to session user & approved workspace."""
     env_repo = os.environ.get("BLAME_REPO_PATH") or os.environ.get("ZIT_REPO_PATH")
     session_repo = request.session.get("current_repo_path")
+    bound_uid = request.session.get("repo_bound_user_id")
     launched_repo = request.session.get("launched_repo")
+    user = getattr(request, "user", None)
+    uid = user.id if (user and user.is_authenticated) else None
 
-    if env_repo and os.path.exists(env_repo) and launched_repo != env_repo:
-        repo = env_repo
+    if bound_uid is not None and uid is not None and bound_uid != uid:
+        session_repo = None
+
+    if env_repo and os.path.isdir(env_repo) and launched_repo != env_repo and _is_repo_path_allowed(env_repo, user=user):
+        repo = os.path.realpath(env_repo)
         request.session["launched_repo"] = env_repo
-        request.session["current_repo_path"] = env_repo
-    elif session_repo and os.path.exists(session_repo):
-        repo = session_repo
-    elif env_repo and os.path.exists(env_repo):
-        repo = env_repo
-        request.session["current_repo_path"] = env_repo
-    else:
-        cwd = os.getcwd()
-        repo = get_repo_root(cwd) or cwd if is_git_repo(cwd) else cwd
         request.session["current_repo_path"] = repo
+        if uid is not None:
+            request.session["repo_bound_user_id"] = uid
+    elif session_repo and os.path.isdir(session_repo) and _is_repo_path_allowed(session_repo, user=user):
+        repo = os.path.realpath(session_repo)
+    elif env_repo and os.path.isdir(env_repo) and _is_repo_path_allowed(env_repo, user=user):
+        repo = os.path.realpath(env_repo)
+        request.session["current_repo_path"] = repo
+        if uid is not None:
+            request.session["repo_bound_user_id"] = uid
+    else:
+        allowed_roots = list(getattr(settings, "APPROVED_WORKSPACE_ROOTS", []) or [])
+        fallback = allowed_roots[0] if allowed_roots else os.getcwd()
+        repo = get_repo_root(fallback) or fallback if is_git_repo(fallback) else fallback
+        repo = os.path.realpath(repo)
+        request.session["current_repo_path"] = repo
+        if uid is not None:
+            request.session["repo_bound_user_id"] = uid
     return repo
 
 
+# ═══════════════════════════════════════════════════════════════
+# AUTHENTICATION & OPERATOR SETUP VIEWS
+# ═══════════════════════════════════════════════════════════════
+
+@ensure_csrf_cookie
+@rate_limit("setup", limit=20, window_seconds=60)
+def setup_view(request):
+    """First-time operator account creation when zero users exist."""
+    if User.objects.exists():
+        return redirect("blame:login")
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        confirm_password = request.POST.get("confirm_password", "")
+
+        if not username:
+            messages.error(request, "Username is required.")
+        elif password != confirm_password:
+            messages.error(request, "Passwords do not match.")
+        else:
+            temp_user = User(username=username)
+            try:
+                validate_password(password, user=temp_user)
+            except ValidationError as exc:
+                for err in exc.messages:
+                    messages.error(request, err)
+                return render(request, "blame/setup.html", {"username": username})
+
+            user = User.objects.create_superuser(username=username, email="", password=password)
+            login(request, user)
+            record_audit_event(request, "operator_setup", "success", details=f"created={username}")
+            messages.success(request, f"Operator account '{username}' created and signed in.")
+            return redirect("blame:dashboard")
+
+    return render(request, "blame/setup.html")
+
+
+@ensure_csrf_cookie
+@rate_limit("login", limit=25, window_seconds=60)
+def login_view(request):
+    """Operator login view."""
+    if not User.objects.exists():
+        return redirect("blame:setup")
+
+    if request.user.is_authenticated:
+        return redirect("blame:dashboard")
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        user = authenticate(request, username=username, password=password)
+        if user is not None and user.is_active:
+            login(request, user)
+            record_audit_event(request, "login", "success")
+            next_url = request.POST.get("next") or request.GET.get("next") or ""
+            # Restrict redirect to safe local paths
+            if next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect("blame:dashboard")
+        record_audit_event(request, "login", "failed", details=f"username={username}")
+        messages.error(request, "Invalid username or password.")
+
+    return render(request, "blame/login.html", {"next": request.GET.get("next", "")})
+
+
+@require_POST
+def logout_view(request):
+    """Sign out current operator cleanly via POST + CSRF."""
+    record_audit_event(request, "logout", "success")
+    logout(request)
+    messages.info(request, "You have been signed out.")
+    return redirect("blame:login")
+
+
+# ═══════════════════════════════════════════════════════════════
+# UI PAGE VIEWS (AUTHENTICATED & CSRF-ENABLED)
+# ═══════════════════════════════════════════════════════════════
+
+@login_required
+@ensure_csrf_cookie
 def dashboard_view(request):
     """Repository Dashboard view."""
     repo_path = _get_active_repo(request)
@@ -89,29 +303,37 @@ def dashboard_view(request):
     return render(request, "blame/dashboard.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def staging_view(request):
     """Smart Staging view with unified diff and hunk actions."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
     status = get_status(repo_path)
     selected_file = request.GET.get("file", "").strip()
-    diff_type = request.GET.get("type", "unstaged").strip()  # staged or unstaged
+    diff_type = request.GET.get("type", "unstaged").strip()
 
     file_diffs = []
-    # Only populate diffs if the user has explicitly selected a file
     if selected_file:
-        if diff_type == "staged":
-            file_diffs = get_staged_diff(repo_path, path=selected_file)
-        else:
-            file_diffs = get_unstaged_diff(repo_path, path=selected_file)
+        try:
+            safe_abs = resolve_safe_repo_path(repo_path, selected_file, allow_git_dir=False)
+            rel_selected = os.path.relpath(safe_abs, os.path.realpath(repo_path))
+            if diff_type == "staged":
+                file_diffs = get_staged_diff(repo_path, path=rel_selected)
+            else:
+                file_diffs = get_unstaged_diff(repo_path, path=rel_selected)
+        except PathContainmentError:
+            selected_file = ""
 
-    # Secret scanning on staged files
     raw_staged = get_raw_staged_diff(repo_path)
     config = BlameConfig.get_solo()
     allowlist = [a.strip() for a in config.secrets_allowlist.splitlines() if a.strip()]
-    secrets_found = scan_diff_content(raw_staged, allowlist=allowlist) if config.auto_scan_secrets else []
+    secrets_found = scan_diff_content(raw_staged, allowlist=allowlist)
 
     context = {
         "active_view": "staging",
@@ -124,8 +346,13 @@ def staging_view(request):
     return render(request, "blame/staging.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def commit_view(request):
-    """Guided Commit editor view with conventional commit builder and Gemini suggestions."""
+    """Guided Commit editor view with mandatory secret scan enforcement."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -137,7 +364,8 @@ def commit_view(request):
 
     config = BlameConfig.get_solo()
     allowlist = [a.strip() for a in config.secrets_allowlist.splitlines() if a.strip()]
-    secrets_found = scan_diff_content(raw_diff, allowlist=allowlist) if config.auto_scan_secrets else []
+    # Mandatory unconditional secret scan on commit path (cannot be bypassed)
+    secrets_found = scan_diff_content(raw_diff, allowlist=allowlist)
 
     if request.method == "POST":
         commit_type = request.POST.get("commit_type", "").strip()
@@ -145,23 +373,28 @@ def commit_view(request):
         subject = request.POST.get("subject", "").strip()
         body = request.POST.get("body", "").strip()
         is_breaking = request.POST.get("is_breaking") == "on"
-        bypass_secrets = request.POST.get("bypass_secrets") == "on"
 
-        if secrets_found and not bypass_secrets:
-            messages.error(request, f"Blocked commit: {len(secrets_found)} secret(s) detected in staged changes! Resolve them or check 'Bypass secret warnings'.")
+        if secrets_found:
+            record_audit_event(
+                request,
+                "commit_blocked_secrets",
+                "denied",
+                repo_path=repo_path,
+                details=f"secrets={len(secrets_found)}",
+            )
+            messages.error(
+                request,
+                f"Blocked commit: {len(secrets_found)} secret(s) detected in staged changes! Remove secrets before committing.",
+            )
         elif not subject:
             messages.error(request, "Commit subject cannot be empty.")
         else:
-            # Build conventional commit message
             prefix = commit_type
             if scope:
                 prefix += f"({scope})"
             if is_breaking:
                 prefix += "!"
-            if prefix:
-                full_subject = f"{prefix}: {subject}"
-            else:
-                full_subject = subject
+            full_subject = f"{prefix}: {subject}" if prefix else subject
 
             full_message = full_subject
             if body:
@@ -171,9 +404,15 @@ def commit_view(request):
 
             res = run_git(["commit", "-m", full_message], cwd=repo_path)
             if res.success:
+                record_audit_event(
+                    request, "git_commit", "executed", repo_path=repo_path, target=full_subject
+                )
                 messages.success(request, f"Committed successfully: {full_subject}")
                 return redirect("blame:staging")
             else:
+                record_audit_event(
+                    request, "git_commit", "failed", repo_path=repo_path, details=res.stderr
+                )
                 messages.error(request, f"Commit failed: {res.stderr}")
 
     context = {
@@ -186,8 +425,13 @@ def commit_view(request):
     return render(request, "blame/commit.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def branches_view(request):
     """Visual Branch manager view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -203,6 +447,8 @@ def branches_view(request):
     return render(request, "blame/branches.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def timeline_view(request):
     """Commit Timeline and visual graph view."""
     repo_path = _get_active_repo(request)
@@ -217,7 +463,11 @@ def timeline_view(request):
 
     commit_detail = None
     if selected_hash:
-        commit_detail = get_commit_details(selected_hash, cwd=repo_path)
+        try:
+            safe_hash = validate_safe_git_ref(selected_hash, "commit")
+            commit_detail = get_commit_details(safe_hash, cwd=repo_path)
+        except ValueError:
+            commit_detail = None
     elif commits:
         commit_detail = get_commit_details(commits[0].hash, cwd=repo_path)
 
@@ -232,8 +482,13 @@ def timeline_view(request):
     return render(request, "blame/timeline.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def time_travel_view(request):
     """Safe Reset, Restore, and Tag management."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -249,8 +504,13 @@ def time_travel_view(request):
     return render(request, "blame/time_travel.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def reflog_view(request):
     """Reflog Recovery view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -264,8 +524,13 @@ def reflog_view(request):
     return render(request, "blame/reflog.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def stash_view(request):
     """Stash manager view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -288,8 +553,13 @@ def stash_view(request):
     return render(request, "blame/stash.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def merge_resolve_view(request):
     """Merge conflict resolution view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -297,7 +567,6 @@ def merge_resolve_view(request):
     merge_state = get_merge_state(repo_path)
     conflicted_files = get_conflicted_files(repo_path)
     selected_file = request.GET.get("file", "")
-
     if not selected_file and conflicted_files:
         selected_file = conflicted_files[0]
 
@@ -315,8 +584,13 @@ def merge_resolve_view(request):
     return render(request, "blame/merge_resolve.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def bisect_view(request):
     """Interactive Git Bisect view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -332,8 +606,13 @@ def bisect_view(request):
     return render(request, "blame/bisect.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def cherry_pick_view(request):
     """Cherry pick commits from other branches."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -349,7 +628,10 @@ def cherry_pick_view(request):
     selected_hash = request.GET.get("commit", "")
     commit_diffs = []
     if selected_hash:
-        commit_diffs = get_commit_diff(selected_hash, cwd=repo_path)
+        try:
+            commit_diffs = get_commit_diff(selected_hash, cwd=repo_path)
+        except ValueError:
+            commit_diffs = []
 
     context = {
         "active_view": "cherry_pick",
@@ -362,8 +644,13 @@ def cherry_pick_view(request):
     return render(request, "blame/cherry_pick.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def workflow_builder_view(request):
     """Visual GitHub Actions CI/CD Workflow Builder & Git Ops recipes."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     presets = WorkflowPreset.objects.all()
 
@@ -375,8 +662,13 @@ def workflow_builder_view(request):
     return render(request, "blame/workflow_builder.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def github_view(request):
     """GitHub integration view (remotes, sync, pull requests)."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -392,8 +684,13 @@ def github_view(request):
     return render(request, "blame/github.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def ai_mentor_view(request):
     """AI Mentor panel (explain, ask questions, recommendations, error diagnosis)."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     status = get_status(repo_path) if is_git_repo(repo_path) else None
     recent_commits = get_commit_history(max_count=5, cwd=repo_path) if is_git_repo(repo_path) else []
@@ -406,8 +703,13 @@ def ai_mentor_view(request):
     return render(request, "blame/ai_mentor.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def ai_code_studio_view(request):
     """3-Pane AI Mentor Code Studio: Current Code | AI Mentor Terminal | Suggested Code."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
@@ -416,7 +718,6 @@ def ai_code_studio_view(request):
     file_path = request.GET.get("file", "").strip()
     diff_type = request.GET.get("type", "unstaged").strip()
 
-    # Collect changed files for switcher dropdown
     changed_files = []
     if status:
         for f in status.staged:
@@ -429,7 +730,6 @@ def ai_code_studio_view(request):
             if f.path not in changed_files:
                 changed_files.append(f.path)
 
-    # If no file specified, default to first changed file
     if not file_path and changed_files:
         file_path = changed_files[0]
 
@@ -439,20 +739,19 @@ def ai_code_studio_view(request):
     file_error = ""
 
     if file_path:
-        full_path = os.path.abspath(os.path.join(repo_path, file_path))
-        if full_path.startswith(os.path.abspath(repo_path)):
+        try:
+            full_path = resolve_safe_repo_path(repo_path, file_path, allow_git_dir=False)
             if os.path.isfile(full_path):
                 file_exists = True
-                try:
-                    with open(full_path, "r", encoding="utf-8", errors="replace") as f:
-                        file_content = f.read()
-                    file_lines = file_content.splitlines()
-                except Exception as e:
-                    file_error = str(e)
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    file_content = f.read()
+                file_lines = file_content.splitlines()
             else:
                 file_error = f"File '{file_path}' does not exist on disk."
-        else:
-            file_error = "Access denied: file path is outside active repository."
+        except PathContainmentError as e:
+            file_error = f"Access denied: {e}"
+        except Exception as e:
+            file_error = str(e)
 
     context = {
         "active_view": "code_mentor",
@@ -470,10 +769,15 @@ def ai_code_studio_view(request):
     return render(request, "blame/code_mentor.html", context)
 
 
+@login_required
+@ensure_csrf_cookie
 def agent_view(request):
     """Autonomous AI Agent Mode view."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     repo_path = _get_active_repo(request)
-    messages_list = AgentMessage.objects.filter(session_id="default")
+    messages_list = AgentMessage.objects.filter(user=request.user, session_id="default")
 
     context = {
         "active_view": "agent",
@@ -493,13 +797,23 @@ STANDARD_GEMINI_MODELS = [
 STANDARD_MODEL_KEYS = [k for k, _ in STANDARD_GEMINI_MODELS]
 
 
+@login_required
+@ensure_csrf_cookie
 def settings_view(request):
-    """Application and Gemini API settings view."""
+    """Application and Gemini API settings view (never renders stored API secret)."""
+    if not user_has_operator_access(request.user):
+        return HttpResponseForbidden("Forbidden: operator permissions required.")
+
     config = BlameConfig.get_solo()
     repo_path = _get_active_repo(request)
 
     if request.method == "POST":
+        if not (request.user.is_superuser or request.user.is_staff or request.user.has_perm("blame_app.manage_settings")):
+            record_audit_event(request, "settings_update", "denied_forbidden")
+            return HttpResponseForbidden("Forbidden: settings permission required.")
+
         gemini_key = request.POST.get("gemini_api_key", "").strip()
+        clear_gemini_key = request.POST.get("clear_gemini_api_key") == "on"
         gemini_model_choice = request.POST.get("gemini_model", "").strip()
         custom_model = request.POST.get("custom_gemini_model", "").strip()
 
@@ -513,24 +827,43 @@ def settings_view(request):
         allowlist = request.POST.get("secrets_allowlist", "").strip()
         new_repo = request.POST.get("active_repo_path", "").strip()
 
-        config.gemini_api_key = gemini_key
+        if clear_gemini_key:
+            config.set_gemini_api_key("")
+        elif gemini_key:
+            # Support explicit rotation without erasing key on blank edits
+            config.set_gemini_api_key(gemini_key)
+
         config.gemini_model = gemini_model
         config.confirm_destructive = confirm_dest
         config.auto_scan_secrets = auto_scan
         config.secrets_allowlist = allowlist
         config.save()
 
-        # Update session
-        request.session["gemini_api_key"] = gemini_key
+        # Never keep API key in browser session
+        request.session.pop("gemini_api_key", None)
         request.session["gemini_model"] = gemini_model
 
-        if new_repo and os.path.exists(new_repo):
-            request.session["current_repo_path"] = os.path.abspath(new_repo)
+        if new_repo:
+            if _is_repo_path_allowed(new_repo, user=request.user):
+                request.session["current_repo_path"] = os.path.realpath(new_repo)
+                request.session["repo_bound_user_id"] = request.user.id
+            else:
+                record_audit_event(request, "settings_switch_repo", "denied_scope", target=new_repo)
+                messages.error(request, "Repository path rejected: outside approved workspace roots.")
 
+        record_audit_event(
+            request,
+            "settings_update",
+            "executed",
+            repo_path=repo_path,
+            details=f"model={gemini_model} key_rotated={bool(gemini_key)} key_cleared={clear_gemini_key}",
+        )
         messages.success(request, f"Settings updated successfully (Model: {gemini_model}).")
         return redirect("blame:settings")
 
     is_custom_model = bool(config.gemini_model and config.gemini_model not in STANDARD_MODEL_KEYS)
+    env_key_present = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+    db_key_present = config.has_gemini_api_key()
 
     context = {
         "active_view": "settings",
@@ -538,42 +871,60 @@ def settings_view(request):
         "repo_path": repo_path,
         "standard_models": STANDARD_GEMINI_MODELS,
         "is_custom_model": is_custom_model,
+        "gemini_key_configured": db_key_present or env_key_present,
+        "gemini_key_source": "Encrypted Database Storage" if db_key_present else ("Environment Variable" if env_key_present else "Not Configured"),
     }
     return render(request, "blame/settings.html", context)
 
 
 # ═══════════════════════════════════════════════════════════════
-# JSON API ENDPOINTS (AJAX ACTIONS)
+# JSON API ENDPOINTS (AUTHENTICATED, RBAC, CSRF-PROTECTED)
 # ═══════════════════════════════════════════════════════════════
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("git_command", limit=120, window_seconds=60)
 def api_git_command(request):
-    """Execute standard git commands via AJAX."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """Execute standard allowlisted git actions via AJAX with CSRF & auth."""
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
-
+    data = _parse_json_or_post(request)
     action = data.get("action", "")
+
+    config = BlameConfig.get_solo()
+    allowlist = [a.strip() for a in config.secrets_allowlist.splitlines() if a.strip()]
 
     try:
         if action == "stage_file":
             res = stage_file(data["path"], cwd=repo_path)
+            if res.success:
+                findings = scan_diff_content(get_raw_staged_diff(repo_path), allowlist=allowlist)
+                if findings:
+                    unstage_file(data["path"], cwd=repo_path)
+                    record_audit_event(request, "api_git_command:stage_file", "blocked_secret", repo_path=repo_path, target=data["path"])
+                    return JsonResponse({
+                        "success": False,
+                        "error": f"Blocked staging '{data['path']}': {len(findings)} secret(s) detected!",
+                    }, status=400)
         elif action == "unstage_file":
             res = unstage_file(data["path"], cwd=repo_path)
         elif action == "stage_all":
             res = stage_all(cwd=repo_path)
+            if res.success:
+                findings = scan_diff_content(get_raw_staged_diff(repo_path), allowlist=allowlist)
+                if findings:
+                    unstage_all(cwd=repo_path)
+                    record_audit_event(request, "api_git_command:stage_all", "blocked_secret", repo_path=repo_path)
+                    return JsonResponse({
+                        "success": False,
+                        "error": f"Blocked staging all changes: {len(findings)} secret(s) detected!",
+                    }, status=400)
         elif action == "unstage_all":
             res = unstage_all(cwd=repo_path)
         elif action == "discard_file":
-            is_untracked = data.get("is_untracked", False)
+            is_untracked = bool(data.get("is_untracked", False))
             res = discard_file_changes(data["path"], is_untracked=is_untracked, cwd=repo_path)
         elif action == "stage_hunk":
-            from .git_engine.diff import Hunk, DiffLine
+            from .git_engine.diff import DiffLine, Hunk
             hunk_data = data["hunk"]
             lines = [DiffLine(line_type=l.get("type", "context"), content=l.get("content", "")) for l in hunk_data.get("lines", [])]
             hunk = Hunk(
@@ -582,11 +933,19 @@ def api_git_command(request):
                 old_count=hunk_data["old_count"],
                 new_start=hunk_data["new_start"],
                 new_count=hunk_data["new_count"],
-                lines=lines
+                lines=lines,
             )
             res = stage_hunk(data["path"], hunk, cwd=repo_path)
+            if res.success:
+                findings = scan_diff_content(get_raw_staged_diff(repo_path), allowlist=allowlist)
+                if findings:
+                    unstage_hunk(data["path"], hunk, cwd=repo_path)
+                    return JsonResponse({
+                        "success": False,
+                        "error": f"Blocked staging hunk: {len(findings)} secret(s) detected!",
+                    }, status=400)
         elif action == "unstage_hunk":
-            from .git_engine.diff import Hunk, DiffLine
+            from .git_engine.diff import DiffLine, Hunk
             hunk_data = data["hunk"]
             lines = [DiffLine(line_type=l.get("type", "context"), content=l.get("content", "")) for l in hunk_data.get("lines", [])]
             hunk = Hunk(
@@ -595,39 +954,54 @@ def api_git_command(request):
                 old_count=hunk_data["old_count"],
                 new_start=hunk_data["new_start"],
                 new_count=hunk_data["new_count"],
-                lines=lines
+                lines=lines,
             )
             res = unstage_hunk(data["path"], hunk, cwd=repo_path)
         elif action == "create_branch":
-            res = create_branch(data["name"], start_point=data.get("start_point"), checkout=data.get("checkout", True), cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "branch")
+            sp = validate_safe_git_ref(data["start_point"], "start_point") if data.get("start_point") else None
+            res = create_branch(name, start_point=sp, checkout=bool(data.get("checkout", True)), cwd=repo_path)
         elif action == "switch_branch":
-            res = switch_branch(data["name"], cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "branch")
+            res = switch_branch(name, cwd=repo_path)
         elif action == "delete_branch":
-            res = delete_branch(data["name"], force=data.get("force", False), is_remote=data.get("is_remote", False), cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "branch")
+            res = delete_branch(name, force=bool(data.get("force", False)), is_remote=bool(data.get("is_remote", False)), cwd=repo_path)
         elif action == "rename_branch":
-            res = rename_branch(data["old_name"], data["new_name"], cwd=repo_path)
+            old_n = validate_safe_git_ref(data["old_name"], "old_name")
+            new_n = validate_safe_git_ref(data["new_name"], "new_name")
+            res = rename_branch(old_n, new_n, cwd=repo_path)
         elif action == "merge_branch":
-            res = merge_branch(data["name"], no_ff=data.get("no_ff", False), squash=data.get("squash", False), cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "branch")
+            res = merge_branch(name, no_ff=bool(data.get("no_ff", False)), squash=bool(data.get("squash", False)), cwd=repo_path)
         elif action == "reset_soft":
-            res = reset_soft(data.get("target", "HEAD~1"), cwd=repo_path)
+            target = validate_safe_git_ref(data.get("target", "HEAD~1"), "target")
+            res = reset_soft(target, cwd=repo_path)
         elif action == "reset_mixed":
-            res = reset_mixed(data.get("target", "HEAD~1"), cwd=repo_path)
+            target = validate_safe_git_ref(data.get("target", "HEAD~1"), "target")
+            res = reset_mixed(target, cwd=repo_path)
         elif action == "reset_hard":
-            res = reset_hard(data.get("target", "HEAD~1"), cwd=repo_path)
+            target = validate_safe_git_ref(data.get("target", "HEAD~1"), "target")
+            res = reset_hard(target, cwd=repo_path)
         elif action == "restore_file":
             res = restore_file(data["path"], source=data.get("source", "HEAD"), cwd=repo_path)
         elif action == "clean_untracked":
             res = clean_untracked(cwd=repo_path)
         elif action == "create_tag":
-            res = create_tag(data["name"], message=data.get("message"), commit_hash=data.get("commit"), cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "tag")
+            ch = validate_safe_git_ref(data["commit"], "commit") if data.get("commit") else None
+            res = create_tag(name, message=data.get("message"), commit_hash=ch, cwd=repo_path)
         elif action == "delete_tag":
-            res = delete_tag(data["name"], cwd=repo_path)
+            name = validate_safe_git_ref(data["name"], "tag")
+            res = delete_tag(name, cwd=repo_path)
         elif action == "checkout_reflog":
-            res = checkout_reflog(data["selector"], cwd=repo_path)
+            sel = validate_safe_git_ref(data["selector"], "selector")
+            res = checkout_reflog(sel, cwd=repo_path)
         elif action == "reset_reflog":
-            res = reset_to_reflog(data["selector"], mode=data.get("mode", "mixed"), cwd=repo_path)
+            sel = validate_safe_git_ref(data["selector"], "selector")
+            res = reset_to_reflog(sel, mode=data.get("mode", "mixed"), cwd=repo_path)
         elif action == "stash_save":
-            res = stash_save(message=data.get("message"), include_untracked=data.get("include_untracked", False), cwd=repo_path)
+            res = stash_save(message=data.get("message"), include_untracked=bool(data.get("include_untracked", False)), cwd=repo_path)
         elif action == "stash_pop":
             res = stash_pop(int(data.get("index", 0)), cwd=repo_path)
         elif action == "stash_apply":
@@ -647,58 +1021,83 @@ def api_git_command(request):
         elif action == "abort_merge":
             res = abort_merge(cwd=repo_path)
         elif action == "continue_merge":
+            findings = scan_diff_content(get_raw_staged_diff(repo_path), allowlist=allowlist)
+            if findings:
+                return JsonResponse({"success": False, "error": f"Blocked commit: {len(findings)} secret(s) detected in staged changes!"}, status=400)
             res = continue_merge(message=data.get("message"), cwd=repo_path)
         elif action == "bisect_start":
-            res = bisect_start(bad=data.get("bad", "HEAD"), good=data.get("good", "HEAD~1"), cwd=repo_path)
+            bad = validate_safe_git_ref(data.get("bad", "HEAD"), "bad")
+            good = validate_safe_git_ref(data.get("good", "HEAD~1"), "good")
+            res = bisect_start(bad=bad, good=good, cwd=repo_path)
         elif action == "bisect_good":
-            res = bisect_good(commit=data.get("commit"), cwd=repo_path)
+            c = validate_safe_git_ref(data["commit"], "commit") if data.get("commit") else None
+            res = bisect_good(commit=c, cwd=repo_path)
         elif action == "bisect_bad":
-            res = bisect_bad(commit=data.get("commit"), cwd=repo_path)
+            c = validate_safe_git_ref(data["commit"], "commit") if data.get("commit") else None
+            res = bisect_bad(commit=c, cwd=repo_path)
         elif action == "bisect_skip":
-            res = bisect_skip(commit=data.get("commit"), cwd=repo_path)
+            c = validate_safe_git_ref(data["commit"], "commit") if data.get("commit") else None
+            res = bisect_skip(commit=c, cwd=repo_path)
         elif action == "bisect_reset":
             res = bisect_reset(cwd=repo_path)
         elif action == "cherry_pick":
-            res = cherry_pick(data["commit"], no_commit=data.get("no_commit", False), cwd=repo_path)
+            c = validate_safe_git_ref(data["commit"], "commit")
+            res = cherry_pick(c, no_commit=bool(data.get("no_commit", False)), cwd=repo_path)
         elif action == "cherry_pick_continue":
             res = cherry_pick_continue(cwd=repo_path)
         elif action == "cherry_pick_abort":
             res = cherry_pick_abort(cwd=repo_path)
         elif action == "git_push":
-            res = push(remote=data.get("remote", "origin"), branch=data.get("branch"), set_upstream=data.get("set_upstream", False), force=data.get("force", False), cwd=repo_path)
+            rem = validate_safe_git_ref(data.get("remote", "origin"), "remote")
+            br = validate_safe_git_ref(data["branch"], "branch") if data.get("branch") else None
+            res = push(remote=rem, branch=br, set_upstream=bool(data.get("set_upstream", False)), force=bool(data.get("force", False)), cwd=repo_path)
         elif action == "git_pull":
-            res = pull(remote=data.get("remote", "origin"), branch=data.get("branch"), cwd=repo_path)
+            rem = validate_safe_git_ref(data.get("remote", "origin"), "remote")
+            br = validate_safe_git_ref(data["branch"], "branch") if data.get("branch") else None
+            res = pull(remote=rem, branch=br, cwd=repo_path)
         elif action == "git_fetch":
-            res = fetch_remote(remote=data.get("remote", "origin"), cwd=repo_path)
+            rem = validate_safe_git_ref(data.get("remote", "origin"), "remote")
+            res = fetch_remote(remote=rem, cwd=repo_path)
         elif action == "git_sync":
-            res = sync(remote=data.get("remote", "origin"), branch=data.get("branch"), cwd=repo_path)
+            rem = validate_safe_git_ref(data.get("remote", "origin"), "remote")
+            br = validate_safe_git_ref(data["branch"], "branch") if data.get("branch") else None
+            res = sync(remote=rem, branch=br, cwd=repo_path)
         elif action == "init_repo":
             res = init_repo(repo_path)
         else:
-            return JsonResponse({"success": False, "error": f"Unknown action '{action}'"})
+            record_audit_event(request, f"api_git_command:{action}", "denied_unknown", repo_path=repo_path)
+            return JsonResponse({"success": False, "error": f"Unknown action '{action}'"}, status=400)
 
+        record_audit_event(
+            request,
+            f"api_git_command:{action}",
+            "executed" if res.success else "failed",
+            repo_path=repo_path,
+            target=str(data.get("path") or data.get("name") or data.get("target") or ""),
+        )
         return JsonResponse({
             "success": res.success,
             "stdout": res.stdout,
             "stderr": res.stderr,
             "returncode": res.returncode
         })
+    except (PathContainmentError, ValueError) as e:
+        record_audit_event(request, f"api_git_command:{action}", "denied_validation", repo_path=repo_path, details=str(e))
+        return JsonResponse({"success": False, "error": str(e)}, status=400)
     except Exception as e:
         logger.exception("Error executing git command")
-        return JsonResponse({"success": False, "error": str(e)})
+        return JsonResponse({"success": False, "error": str(e)}, status=500)
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("ai_commit", limit=30, window_seconds=60)
 def api_ai_commit(request):
     """Generate conventional commit suggestions from updated files diff using Gemini."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
     repo_path = _get_active_repo(request)
     staged_diff = get_raw_staged_diff(repo_path)
     stat = get_staged_stat(repo_path)
 
-    # If staged diff is empty, fall back to analyzing unstaged modified files
     if not staged_diff or not staged_diff.strip():
         staged_diff = get_raw_unstaged_diff(repo_path)
         stat = get_unstaged_stat(repo_path)
@@ -711,17 +1110,13 @@ def api_ai_commit(request):
         return JsonResponse({"success": False, "error": str(e)})
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("ai_mentor", limit=40, window_seconds=60)
 def api_ai_mentor(request):
     """Run an AI Mentor query using Gemini."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
     query_type = data.get("query_type", "explain")
     user_question = data.get("question", "")
@@ -747,17 +1142,13 @@ def api_ai_mentor(request):
         return JsonResponse({"success": False, "error": str(e)})
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("code_mentor_query", limit=60, window_seconds=60)
 def api_ai_code_mentor_query(request):
-    """Run an interactive code mentor turn on a specific file."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """Run an interactive code mentor turn or read-only terminal command on a specific file."""
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
     file_path = data.get("file_path", "").strip()
     action = data.get("action", "custom").strip()
@@ -766,15 +1157,13 @@ def api_ai_code_mentor_query(request):
 
     trimmed = user_instruction.strip()
 
-    # 1. Clear command
     if trimmed.lower() in ("cls", "clear"):
         return JsonResponse({"success": True, "is_cmd": True, "clear": True})
 
-    # 2. Help command
     if trimmed.lower() in ("help", "/help", "?"):
         help_text = (
             "Blamestorm CMD Terminal Commands:\n"
-            "  git <command>      Run any git command (e.g. git status, git diff, git log -n 5)\n"
+            "  git <command>      Run read-only git inspect commands (status, diff, log, show, branch -a)\n"
             "  dir / ls           List files in current repository directory\n"
             "  cls / clear        Clear terminal screen\n"
             "  explain            Analyze and explain the active file\n"
@@ -785,14 +1174,36 @@ def api_ai_code_mentor_query(request):
         )
         return JsonResponse({"success": True, "is_cmd": True, "output": help_text})
 
-    # 3. Direct git command execution in CMD terminal
+    # Strictly read-only allowlisted git execution inside Code Mentor terminal
     if trimmed.startswith("git ") or trimmed == "git":
-        args = trimmed.split()[1:]
+        try:
+            args = shlex.split(trimmed)[1:]
+        except Exception:
+            args = trimmed.split()[1:]
+
+        if not args:
+            return JsonResponse({"success": False, "error": "Specify a read-only git subcommand."}, status=400)
+
+        allowed, reason = validate_agent_git_args(args)
+        safety = classify_command_safety(args)
+        if not allowed or safety != "SAFE":
+            record_audit_event(
+                request,
+                "code_mentor_git_cmd",
+                "denied_unsafe",
+                repo_path=repo_path,
+                target=trimmed,
+                details=f"safety={safety} reason={reason}",
+            )
+            return JsonResponse({
+                "success": False,
+                "error": f"Security policy: Terminal only permits read-only allowlisted git commands (status, diff, log, show). '{trimmed}' is {safety}.",
+            }, status=403)
+
         res = run_git(args, cwd=repo_path)
         output = res.stdout if res.success else (res.stderr or res.stdout or "Command failed with no output.")
         return JsonResponse({"success": True, "is_cmd": True, "output": output})
 
-    # 4. Directory listing
     if trimmed.lower() in ("dir", "ls"):
         try:
             files = sorted(os.listdir(repo_path))
@@ -801,7 +1212,6 @@ def api_ai_code_mentor_query(request):
             output = str(e)
         return JsonResponse({"success": True, "is_cmd": True, "output": output})
 
-    # 5. Quick action shortcuts typed directly into CMD
     if trimmed.lower() == "explain":
         action = "explain"
         user_instruction = ""
@@ -815,15 +1225,16 @@ def api_ai_code_mentor_query(request):
         action = "docstrings"
         user_instruction = ""
 
-    # If current_code wasn't provided, read it from disk
     if not current_code and file_path:
-        full_path = os.path.abspath(os.path.join(repo_path, file_path))
-        if full_path.startswith(os.path.abspath(repo_path)) and os.path.isfile(full_path):
-            try:
+        try:
+            full_path = resolve_safe_repo_path(repo_path, file_path, allow_git_dir=False)
+            if os.path.isfile(full_path):
                 with open(full_path, "r", encoding="utf-8", errors="replace") as f:
                     current_code = f.read()
-            except Exception:
-                pass
+        except PathContainmentError as e:
+            return JsonResponse({"success": False, "error": f"Security error: {e}"}, status=400)
+        except Exception:
+            pass
 
     if not user_instruction:
         if action == "explain":
@@ -856,35 +1267,39 @@ def api_ai_code_mentor_query(request):
         return JsonResponse({"success": False, "error": str(e)})
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("code_mentor_apply", limit=30, window_seconds=60)
 def api_ai_code_mentor_apply(request):
-    """Apply suggested code directly to the file on disk."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """Apply suggested code directly to a repository file with strict realpath containment."""
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
     file_path = data.get("file_path", "").strip()
     code = data.get("code", "")
 
     if not file_path:
-        return JsonResponse({"success": False, "error": "No file path specified."})
-
-    full_path = os.path.abspath(os.path.join(repo_path, file_path))
-    if not full_path.startswith(os.path.abspath(repo_path)):
-        return JsonResponse({"success": False, "error": "Security error: path outside active repo."})
+        return JsonResponse({"success": False, "error": "No file path specified."}, status=400)
 
     try:
-        # Ensure parent directory exists
-        os.makedirs(os.path.dirname(full_path), exist_ok=True)
-        with open(full_path, "w", encoding="utf-8") as f:
-            f.write(code)
+        full_path = resolve_safe_repo_path(repo_path, file_path, allow_git_dir=False)
+    except PathContainmentError as e:
+        record_audit_event(
+            request, "api_ai_code_mentor_apply", "denied_path", repo_path=repo_path, target=file_path, details=str(e)
+        )
+        return JsonResponse({"success": False, "error": f"Security error: {e}"}, status=400)
 
+    try:
+        atomic_write_text(full_path, code)
         lines_count = len(code.splitlines())
+        record_audit_event(
+            request,
+            "api_ai_code_mentor_apply",
+            "executed",
+            repo_path=repo_path,
+            target=file_path,
+            details=f"lines={lines_count}",
+        )
         return JsonResponse({
             "success": True,
             "message": f"Successfully updated '{file_path}' ({lines_count} lines written).",
@@ -893,25 +1308,21 @@ def api_ai_code_mentor_apply(request):
         })
     except Exception as e:
         logger.exception("Failed to write updated code to file")
-        return JsonResponse({"success": False, "error": str(e)})
+        return JsonResponse({"success": False, "error": str(e)}, status=500)
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("ai_resolve", limit=30, window_seconds=60)
 def api_ai_resolve(request):
     """Generate Gemini AI resolution for merge conflict."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
     file_path = data.get("path", "")
     conflict_file = get_conflict_file(file_path, cwd=repo_path)
     if not conflict_file:
-        return JsonResponse({"success": False, "error": f"Conflict file '{file_path}' not found."})
+        return JsonResponse({"success": False, "error": f"Conflict file '{file_path}' not found."}, status=404)
 
     ai_client = get_ai_client(request)
     try:
@@ -921,28 +1332,22 @@ def api_ai_resolve(request):
         return JsonResponse({"success": False, "error": str(e)})
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("agent_turn", limit=40, window_seconds=60)
 def api_agent_turn(request):
-    """Autonomous Git Agent turn execution."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """Autonomous Git Agent turn execution (user-scoped server plans)."""
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
     user_intent = data.get("intent", "").strip()
-    session_id = data.get("session_id", "default")
-    auto_execute = data.get("auto_execute", True)
+    session_id = _sanitize_session_id(data.get("session_id", "default"))
+    auto_execute = bool(data.get("auto_execute", True))
 
-    # Save user message
     if user_intent:
-        AgentMessage.objects.create(session_id=session_id, role="user", content=user_intent)
+        AgentMessage.objects.create(user=request.user, session_id=session_id, role="user", content=user_intent)
 
-    # Load history
-    history_records = AgentMessage.objects.filter(session_id=session_id).order_by("timestamp")
+    history_records = AgentMessage.objects.filter(user=request.user, session_id=session_id).order_by("timestamp")
     conv_history = [{"role": m.role, "content": m.content} for m in history_records]
 
     ai_client = get_ai_client(request)
@@ -953,19 +1358,21 @@ def api_agent_turn(request):
             conversation_history=conv_history,
             user_intent=user_intent,
             repo_path=repo_path,
-            auto_execute_safe=auto_execute
+            auto_execute_safe=auto_execute,
+            user=request.user,
+            session_id=session_id,
         )
 
-        # Save assistant message
         AgentMessage.objects.create(
+            user=request.user,
             session_id=session_id,
             role="assistant",
             content=result["explanation"] or result["raw_response"]
         )
 
-        # Save tool outputs
         for step in result.get("executed_steps", []):
             AgentMessage.objects.create(
+                user=request.user,
                 session_id=session_id,
                 role="tool",
                 content=f"Ran {step['command']}",
@@ -974,71 +1381,202 @@ def api_agent_turn(request):
                 safety_level=step["safety_level"]
             )
 
-        return JsonResponse({
-            "success": True,
-            "result": result
-        })
+        record_audit_event(
+            request,
+            "api_agent_turn",
+            "executed",
+            repo_path=repo_path,
+            details=f"steps={len(result.get('executed_steps', []))} pending={bool(result.get('pending_approval'))}",
+        )
+        return JsonResponse({"success": True, "result": result})
     except Exception as e:
         logger.exception("Agent turn execution failed")
         return JsonResponse({"success": False, "error": str(e)})
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("agent_approve", limit=30, window_seconds=60)
 def api_agent_approve(request):
-    """Approve and execute a pending command in Agent mode."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """
+    Execute ONLY a valid server-generated pending AgentApproval belonging to request.user.
+    Rejects arbitrary caller-supplied command strings, replacement args, modified commands,
+    expired tokens, replays, and cross-user or cross-repo execution attempts.
+    """
     repo_path = _get_active_repo(request)
+    data = _parse_json_or_post(request)
+
+    approval_id = str(data.get("approval_id", "")).strip()
+    decision = str(data.get("decision", "approve")).strip().lower()
+
+    if "args" in data:
+        record_audit_event(request, "api_agent_approve", "denied_tampered_args", repo_path=repo_path, target=approval_id)
+        return JsonResponse({
+            "success": False,
+            "error": "Invalid request: replacement 'args' cannot be supplied during approval.",
+        }, status=400)
+
+    if not approval_id:
+        record_audit_event(request, "api_agent_approve", "denied_missing_approval_id", repo_path=repo_path)
+        return JsonResponse({
+            "success": False,
+            "error": "Invalid request: a valid server-generated approval_id is required. Arbitrary commands are rejected.",
+        }, status=400)
+
     try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+        approval_uuid = uuid.UUID(approval_id)
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Malformed approval_id."}, status=400)
 
-    args = data.get("args", [])
-    cmd_str = data.get("command", "")
-    session_id = data.get("session_id", "default")
-
-    if not args and cmd_str:
-        import shlex
+    with transaction.atomic():
         try:
-            clean = cmd_str[4:].strip() if cmd_str.startswith("git ") else cmd_str
-            args = shlex.split(clean)
-        except Exception:
-            args = cmd_str.split()
+            approval = AgentApproval.objects.select_for_update().get(id=approval_uuid)
+        except AgentApproval.DoesNotExist:
+            record_audit_event(request, "api_agent_approve", "denied_not_found", target=approval_id)
+            return JsonResponse({"success": False, "error": "Pending approval not found."}, status=404)
 
-    res = run_git(args, cwd=repo_path)
+        if "command" in data and str(data.get("command", "")).strip() != approval.command:
+            record_audit_event(
+                request,
+                "api_agent_approve",
+                "denied_modified_command",
+                repo_path=repo_path,
+                target=approval_id,
+            )
+            return JsonResponse({
+                "success": False,
+                "error": "Invalid request: modified command does not match pending server approval.",
+            }, status=400)
+
+        # Strict ownership check: user cannot approve another user's pending operation
+        if approval.user_id != request.user.id:
+            record_audit_event(
+                request,
+                "api_agent_approve",
+                "denied_cross_user",
+                repo_path=repo_path,
+                target=approval_id,
+                details=f"owner_id={approval.user_id}",
+            )
+            return JsonResponse({
+                "success": False,
+                "error": "Forbidden: you cannot approve or execute another user's pending operation.",
+            }, status=403)
+
+        if approval.status != "pending":
+            return JsonResponse({
+                "success": False,
+                "error": f"Approval is no longer pending (status: {approval.status}).",
+            }, status=409)
+
+        if approval.is_expired():
+            approval.status = "expired"
+            approval.save(update_fields=["status"])
+            return JsonResponse({"success": False, "error": "Approval token has expired."}, status=410)
+
+        if decision == "reject":
+            approval.status = "rejected"
+            approval.save(update_fields=["status"])
+            record_audit_event(request, "api_agent_approve", "rejected", repo_path=repo_path, target=approval.command)
+            return JsonResponse({"success": True, "rejected": True})
+
+        # Re-check repository scope immediately before execution
+        if not is_git_repo(repo_path):
+            return JsonResponse({"success": False, "error": "Active path is not a valid git repository."}, status=400)
+
+        active_real_repo = os.path.realpath(get_repo_root(repo_path) or repo_path)
+        if approval.repo_path != active_real_repo:
+            record_audit_event(
+                request,
+                "api_agent_approve",
+                "denied_repo_mismatch",
+                repo_path=active_real_repo,
+                target=approval_id,
+                details=f"expected={approval.repo_path}",
+            )
+            return JsonResponse({
+                "success": False,
+                "error": "Repository scope changed since approval was created.",
+            }, status=409)
+
+        # Read command arguments strictly from server-side plan (never from request payload)
+        server_args = approval.get_args()
+        allowed, reason = validate_agent_git_args(server_args)
+        safety = classify_command_safety(server_args)
+        if not allowed or safety == "BLOCKED":
+            approval.status = "rejected"
+            approval.save(update_fields=["status"])
+            record_audit_event(
+                request,
+                "api_agent_approve",
+                "denied_allowlist",
+                repo_path=active_real_repo,
+                target=approval.command,
+                details=reason,
+            )
+            return JsonResponse({"success": False, "error": f"Command rejected by allowlist: {reason}"}, status=403)
+
+        # Enforce mandatory secret scanning if approving commit or add
+        secret_findings = check_commit_or_stage_secrets(server_args, active_real_repo)
+        if secret_findings:
+            approval.status = "failed"
+            approval.save(update_fields=["status"])
+            return JsonResponse({
+                "success": False,
+                "error": f"Blocked: {len(secret_findings)} secret(s) detected in changes!",
+            }, status=400)
+
+        # Mark as consuming/in-flight before running subprocess to guarantee single-use
+        approval.status = "executed"
+        approval.executed_at = timezone.now()
+        approval.save(update_fields=["status", "executed_at"])
+
+    res = run_git(server_args, cwd=active_real_repo)
     output = res.stdout if res.success else res.stderr
 
-    safety_lvl = data.get("safety_level", "AUTHORIZED")
+    if not res.success:
+        approval.status = "failed"
+        approval.save(update_fields=["status"])
+
     AgentMessage.objects.create(
-        session_id=session_id,
+        user=request.user,
+        session_id=approval.session_id,
         role="tool",
-        content=f"User authorized & executed: {cmd_str}",
-        command=cmd_str,
+        content=f"User authorized & executed: {approval.command}",
+        command=approval.command,
         command_output=output,
-        safety_level=safety_lvl
+        safety_level=approval.safety_level,
     )
 
+    record_audit_event(
+        request,
+        "api_agent_approve",
+        "executed" if res.success else "failed",
+        repo_path=active_real_repo,
+        target=approval.command,
+    )
     return JsonResponse({
         "success": res.success,
         "stdout": res.stdout,
         "stderr": res.stderr,
-        "returncode": res.returncode
+        "returncode": res.returncode,
     })
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
 def api_agent_reset(request):
-    """Clear conversation history for Agent mode."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-    session_id = request.POST.get("session_id", "default")
-    AgentMessage.objects.filter(session_id=session_id).delete()
+    """Clear conversation history for the authenticated user's Agent session."""
+    data = _parse_json_or_post(request)
+    session_id = _sanitize_session_id(data.get("session_id", "default"))
+    AgentMessage.objects.filter(user=request.user, session_id=session_id).delete()
+    AgentApproval.objects.filter(user=request.user, session_id=session_id, status="pending").update(status="rejected")
+    record_audit_event(request, "api_agent_reset", "executed", target=session_id)
     return JsonResponse({"success": True})
 
 
-@csrf_exempt
+@require_http_methods(["GET", "POST"])
+@require_operator_api()
 def api_secret_scan(request):
     """Run secret scanner on staged or working directory changes."""
     repo_path = _get_active_repo(request)
@@ -1055,24 +1593,30 @@ def api_secret_scan(request):
     })
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
 def api_switch_repo(request):
-    """Switch active working repository."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
-
+    """Switch active working repository safely within server-approved workspace roots."""
+    data = _parse_json_or_post(request)
     new_path = data.get("path", "").strip()
-    if not new_path or not os.path.exists(new_path):
-        return JsonResponse({"success": False, "error": f"Directory '{new_path}' does not exist."})
+    if not new_path:
+        return JsonResponse({"success": False, "error": "Repository path is required."}, status=400)
 
-    norm_path = os.path.abspath(new_path)
+    allowed_roots = list(getattr(settings, "APPROVED_WORKSPACE_ROOTS", []) or [])
+    try:
+        norm_path = resolve_safe_workspace_repo(new_path, allowed_roots)
+    except PathContainmentError as e:
+        record_audit_event(request, "api_switch_repo", "denied_scope", target=new_path, details=str(e))
+        return JsonResponse({"success": False, "error": f"Forbidden: {e}"}, status=403)
+
+    if not _is_repo_path_allowed(norm_path, user=request.user):
+        record_audit_event(request, "api_switch_repo", "denied_acl", target=norm_path)
+        return JsonResponse({"success": False, "error": "Forbidden: repository access denied for user."}, status=403)
+
     is_valid = is_git_repo(norm_path)
     request.session["current_repo_path"] = norm_path
+    request.session["repo_bound_user_id"] = request.user.id
+    record_audit_event(request, "api_switch_repo", "executed", repo_path=norm_path)
 
     return JsonResponse({
         "success": True,
@@ -1081,20 +1625,14 @@ def api_switch_repo(request):
     })
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("test_ai", limit=20, window_seconds=60)
 def api_test_ai(request):
-    """Test Gemini API connection with optional credentials/model in request payload."""
-    api_key = None
-    model = None
-
-    if request.method == "POST":
-        try:
-            data = json.loads(request.body)
-            api_key = data.get("api_key", "").strip()
-            model = data.get("model", "").strip()
-        except Exception:
-            api_key = request.POST.get("api_key", "").strip()
-            model = request.POST.get("model", "").strip()
+    """Test Gemini API connection using provided key or stored encrypted key."""
+    data = _parse_json_or_post(request)
+    api_key = str(data.get("api_key", "")).strip()
+    model = str(data.get("model", "")).strip()
 
     if api_key or model:
         base_client = get_ai_client(request)
@@ -1108,38 +1646,33 @@ def api_test_ai(request):
     return JsonResponse(result)
 
 
-@csrf_exempt
+@require_POST
+@require_operator_api()
+@rate_limit("save_workflow", limit=30, window_seconds=60)
 def api_save_workflow(request):
-    """Save a GitHub Actions workflow to disk (.github/workflows/<name>.yml)."""
-    if request.method != "POST":
-        return HttpResponseBadRequest("POST required")
-
+    """Save a GitHub Actions workflow safely inside .github/workflows/."""
     repo_path = _get_active_repo(request)
-    try:
-        data = json.loads(request.body)
-    except Exception:
-        data = request.POST
+    data = _parse_json_or_post(request)
 
-    name = data.get("name", "ci").strip()
-    yaml_content = data.get("yaml_content", "").strip()
+    name = str(data.get("name", "ci")).strip()
+    yaml_content = str(data.get("yaml_content", "")).strip()
 
     if not name or not yaml_content:
-        return JsonResponse({"success": False, "error": "Name and YAML content are required."})
-
-    target_dir = os.path.join(repo_path, ".github", "workflows")
-    os.makedirs(target_dir, exist_ok=True)
-    filename = f"{name}.yml" if not name.endswith((".yml", ".yaml")) else name
-    full_path = os.path.join(target_dir, filename)
+        return JsonResponse({"success": False, "error": "Name and YAML content are required."}, status=400)
 
     try:
-        with open(full_path, "w", encoding="utf-8") as f:
-            f.write(yaml_content)
-        # Also save in database preset
+        sanitized_stem, full_path = resolve_safe_workflow_path(repo_path, name)
+    except PathContainmentError as e:
+        record_audit_event(request, "api_save_workflow", "denied_path", repo_path=repo_path, target=name, details=str(e))
+        return JsonResponse({"success": False, "error": f"Invalid workflow name: {e}"}, status=400)
+
+    try:
+        atomic_write_text(full_path, yaml_content)
         WorkflowPreset.objects.update_or_create(
-            name=name,
+            name=sanitized_stem,
             defaults={"yaml_content": yaml_content, "workflow_type": "github_action"}
         )
+        record_audit_event(request, "api_save_workflow", "executed", repo_path=repo_path, target=full_path)
         return JsonResponse({"success": True, "path": full_path})
     except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)})
-
+        return JsonResponse({"success": False, "error": str(e)}, status=500)

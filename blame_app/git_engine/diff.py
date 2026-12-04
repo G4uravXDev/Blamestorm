@@ -3,7 +3,8 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from typing import List, Optional
-from .runner import run_git, run_git_ok, GitResult, GitError
+from .runner import run_git, run_git_ok, GitResult, GitError, get_repo_root
+from ..security import resolve_safe_repo_path, PathContainmentError, validate_safe_git_ref
 
 
 @dataclass
@@ -187,7 +188,8 @@ def get_raw_unstaged_diff(cwd: Optional[str] = None, path: Optional[str] = None)
 
 def get_commit_diff(commit_hash: str, cwd: Optional[str] = None) -> List[FileDiff]:
     """Get diff for a specific commit."""
-    res = run_git(["show", "--format=", commit_hash], cwd=cwd)
+    safe_ref = validate_safe_git_ref(commit_hash, "commit_hash")
+    res = run_git(["show", "--format=", safe_ref], cwd=cwd)
     return parse_diff_output(res.stdout) if res.success else []
 
 
@@ -204,19 +206,25 @@ def get_unstaged_stat(cwd: Optional[str] = None) -> str:
 
 
 def stage_file(path: str, cwd: Optional[str] = None) -> GitResult:
-    """Stage a single file or directory."""
-    return run_git(["add", "--", path], cwd=cwd)
+    """Stage a single file safely inside the repository."""
+    root = get_repo_root(cwd) or cwd or "."
+    safe_abs = resolve_safe_repo_path(root, path)
+    rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
+    return run_git(["add", "--", rel_path], cwd=root)
 
 
 def unstage_file(path: str, cwd: Optional[str] = None) -> GitResult:
-    """Unstage a single file."""
+    """Unstage a single file safely inside the repository."""
+    root = get_repo_root(cwd) or cwd or "."
+    safe_abs = resolve_safe_repo_path(root, path)
+    rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
     # Check if file has a commit in HEAD
-    check_head = run_git(["rev-parse", "HEAD"], cwd=cwd)
+    check_head = run_git(["rev-parse", "HEAD"], cwd=root)
     if check_head.success:
-        return run_git(["reset", "HEAD", "--", path], cwd=cwd)
+        return run_git(["reset", "HEAD", "--", rel_path], cwd=root)
     else:
         # First commit in repo
-        return run_git(["rm", "--cached", "-r", "--", path], cwd=cwd)
+        return run_git(["rm", "--cached", "-r", "--", rel_path], cwd=root)
 
 
 def stage_all(cwd: Optional[str] = None) -> GitResult:
@@ -234,46 +242,53 @@ def unstage_all(cwd: Optional[str] = None) -> GitResult:
 
 
 def discard_file_changes(path: str, is_untracked: bool = False, cwd: Optional[str] = None) -> GitResult:
-    """Discard uncommitted changes in a file or delete untracked file."""
+    """Discard uncommitted changes in a file or delete untracked file inside repository."""
+    root = get_repo_root(cwd) or cwd or "."
+    full_path = resolve_safe_repo_path(root, path)
+    rel_path = os.path.relpath(full_path, os.path.realpath(root))
     if is_untracked:
-        # Untracked file: remove it
-        full_path = os.path.join(cwd or ".", path)
-        if os.path.isfile(full_path) or os.path.islink(full_path):
+        if os.path.isfile(full_path):
             try:
                 os.remove(full_path)
-                return GitResult(True, f"Removed {path}", "", 0, ["rm", path])
+                return GitResult(True, f"Removed {rel_path}", "", 0, ["rm", rel_path])
             except Exception as e:
-                return GitResult(False, "", str(e), 1, ["rm", path])
+                return GitResult(False, "", str(e), 1, ["rm", rel_path])
         elif os.path.isdir(full_path):
             import shutil
             try:
                 shutil.rmtree(full_path)
-                return GitResult(True, f"Removed directory {path}", "", 0, ["rmdir", path])
+                return GitResult(True, f"Removed directory {rel_path}", "", 0, ["rmdir", rel_path])
             except Exception as e:
-                return GitResult(False, "", str(e), 1, ["rmdir", path])
-        return run_git(["clean", "-f", "--", path], cwd=cwd)
+                return GitResult(False, "", str(e), 1, ["rmdir", rel_path])
+        return run_git(["clean", "-f", "--", rel_path], cwd=root)
     else:
-        # Modified file
-        return run_git(["checkout", "HEAD", "--", path], cwd=cwd)
+        return run_git(["checkout", "HEAD", "--", rel_path], cwd=root)
 
 
 def build_hunk_patch(file_path: str, hunk: Hunk) -> str:
     """Construct a minimal patch string for a single hunk."""
-    header = f"--- a/{file_path}\n+++ b/{file_path}\n{hunk.header}\n"
+    if "\n" in file_path or "\r" in file_path:
+        raise PathContainmentError("Invalid newline in file path.")
+    norm = file_path.replace("\\", "/")
+    header = f"--- a/{norm}\n+++ b/{norm}\n{hunk.header}\n"
     lines = "\n".join(l.content for l in hunk.lines) + "\n"
     return header + lines
 
 
 def stage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResult:
     """Stage a single hunk via `git apply --cached`."""
-    patch = build_hunk_patch(file_path, hunk)
+    root = get_repo_root(cwd) or cwd or "."
+    safe_abs = resolve_safe_repo_path(root, file_path)
+    rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
+    patch = build_hunk_patch(rel_path, hunk)
     try:
         proc = subprocess.run(
             ["git", "apply", "--cached", "--unidiff-zero"],
             input=patch,
             text=True,
             capture_output=True,
-            cwd=cwd
+            cwd=os.path.realpath(root),
+            timeout=30,
         )
         return GitResult(
             success=(proc.returncode == 0),
@@ -288,14 +303,18 @@ def stage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResu
 
 def unstage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResult:
     """Unstage a single hunk via `git apply --cached -R`."""
-    patch = build_hunk_patch(file_path, hunk)
+    root = get_repo_root(cwd) or cwd or "."
+    safe_abs = resolve_safe_repo_path(root, file_path)
+    rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
+    patch = build_hunk_patch(rel_path, hunk)
     try:
         proc = subprocess.run(
             ["git", "apply", "--cached", "-R", "--unidiff-zero"],
             input=patch,
             text=True,
             capture_output=True,
-            cwd=cwd
+            cwd=os.path.realpath(root),
+            timeout=30,
         )
         return GitResult(
             success=(proc.returncode == 0),

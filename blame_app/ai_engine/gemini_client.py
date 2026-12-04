@@ -86,10 +86,10 @@ class GeminiClient:
             except Exception as e:
                 logger.warning(f"SDK generation failed ({e}), attempting REST fallback.")
 
-        # 2. REST API Fallback
+        # 2. REST API Fallback (pass API key via header rather than query string)
         import requests
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={self.api_key}"
-        
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent"
+
         payload: Dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -102,7 +102,10 @@ class GeminiClient:
                 "parts": [{"text": system_instruction}]
             }
 
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
         resp = requests.post(url, headers=headers, json=payload, timeout=45)
         
         if resp.status_code != 200:
@@ -261,23 +264,22 @@ class GeminiClient:
 
 
 def get_ai_client(request=None) -> GeminiClient:
-    """Helper to instantiate GeminiClient from request session, DB config, or env."""
+    """Helper to instantiate GeminiClient from server-side DB config or environment."""
     api_key = None
     model = None
 
     if request and hasattr(request, "session"):
-        api_key = request.session.get("gemini_api_key")
         model = request.session.get("gemini_model")
 
-    if not api_key or not model:
-        try:
-            from ..models import BlameConfig
-            config = BlameConfig.get_solo()
-            if not api_key and config.gemini_api_key:
-                api_key = config.gemini_api_key
-            if not model and config.gemini_model:
-                model = config.gemini_model
-        except Exception:
-            pass
+    try:
+        from ..models import BlameConfig
+        config = BlameConfig.get_solo()
+        stored_key = config.get_gemini_api_key()
+        if stored_key:
+            api_key = stored_key
+        if not model and config.gemini_model:
+            model = config.gemini_model
+    except Exception:
+        pass
 
     return GeminiClient(api_key=api_key, model=model or DEFAULT_MODEL)

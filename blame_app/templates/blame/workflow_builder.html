@@ -223,7 +223,10 @@ async function saveWorkflowToRepo() {
   try {
     const res = await fetch('/api/save-workflow/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
       body: JSON.stringify({ name: name, yaml_content: yaml })
     });
     const data = await res.json();

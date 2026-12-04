@@ -43,16 +43,20 @@ imports:
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.urls">blame_app.urls</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blame_core">blame_core</a>
  &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
  &#8226;   <a href="#blame_core.urls">blame_core.urls</a>
  &#8226;   <a href="#blame_core.wsgi">blame_core.wsgi</a>
  &#8226;   <a href="#codecs">codecs</a>
  &#8226;   <a href="#collections">collections</a>
  &#8226;   <a href="#collections.abc">collections.abc</a>
  &#8226;   <a href="#copyreg">copyreg</a>
+ &#8226;   <a href="#cryptography">cryptography</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.__main__">django.__main__</a>
  &#8226;   <a href="#django.apps">django.apps</a>
@@ -1878,8 +1882,8 @@ imported by:
   <a target="code" href="" type="text/plain"><tt>'MySQLdb.constants'</tt></a>
 <span class="moduletype">MissingModule</span>  <div class="import">
 imported by:
-    <a href="#django.db.backends.mysql.base">django.db.backends.mysql.base</a>
- &#8226;   <a href="#django.db.backends.mysql.introspection">django.db.backends.mysql.introspection</a>
+    <a href="#django.contrib.gis.db.backends.mysql.introspection">django.contrib.gis.db.backends.mysql.introspection</a>
+ &#8226;   <a href="#django.db.backends.mysql.base">django.db.backends.mysql.base</a>
 
   </div>
 
@@ -2738,8 +2742,8 @@ imported by:
   <a target="code" href="" type="text/plain"><tt>MySQLdb</tt></a>
 <span class="moduletype">MissingModule</span>  <div class="import">
 imported by:
-    <a href="#django.contrib.gis.db.backends.mysql.introspection">django.contrib.gis.db.backends.mysql.introspection</a>
- &#8226;   <a href="#django.db.backends.mysql.base">django.db.backends.mysql.base</a>
+    <a href="#django.db.backends.mysql.base">django.db.backends.mysql.base</a>
+ &#8226;   <a href="#django.db.backends.mysql.introspection">django.db.backends.mysql.introspection</a>
 
   </div>
 
@@ -5509,6 +5513,7 @@ imported by:
  &#8226;   <a href="#cryptography">cryptography</a>
  &#8226;   <a href="#cryptography.__about__">cryptography.__about__</a>
  &#8226;   <a href="#cryptography.exceptions">cryptography.exceptions</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat">cryptography.hazmat</a>
  &#8226;   <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
  &#8226;   <a href="#cryptography.hazmat.backends">cryptography.hazmat.backends</a>
@@ -5547,6 +5552,8 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.constant_time">cryptography.hazmat.primitives.constant_time</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hmac">cryptography.hazmat.primitives.hmac</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.base">cryptography.hazmat.primitives.serialization.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
@@ -7767,6 +7774,7 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.x448">cryptography.hazmat.primitives.asymmetric.x448</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.base">cryptography.hazmat.primitives.ciphers.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.x509.extensions">cryptography.x509.extensions</a>
  &#8226;   <a href="#cryptography.x509.general_name">cryptography.x509.general_name</a>
  &#8226;   <a href="#dataclasses">dataclasses</a>
@@ -14771,6 +14779,7 @@ imported by:
  &#8226;   <a href="#azure.core.pipeline.policies._authentication">azure.core.pipeline.policies._authentication</a>
  &#8226;   <a href="#azure.core.pipeline.policies._authentication_async">azure.core.pipeline.policies._authentication_async</a>
  &#8226;   <a href="#azure.core.serialization">azure.core.serialization</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#botocore.auth">botocore.auth</a>
  &#8226;   <a href="#botocore.compat">botocore.compat</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
@@ -14782,6 +14791,7 @@ imported by:
  &#8226;   <a href="#botocore.serialize">botocore.serialize</a>
  &#8226;   <a href="#botocore.signers">botocore.signers</a>
  &#8226;   <a href="#botocore.utils">botocore.utils</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#django.contrib.auth.hashers">django.contrib.auth.hashers</a>
  &#8226;   <a href="#django.core.cache.backends.db">django.core.cache.backends.db</a>
  &#8226;   <a href="#django.core.signing">django.core.signing</a>
@@ -14924,6 +14934,7 @@ imported by:
  &#8226;   <a href="#botocore.retries.special">botocore.retries.special</a>
  &#8226;   <a href="#botocore.retryhandler">botocore.retryhandler</a>
  &#8226;   <a href="#botocore.utils">botocore.utils</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.x509.name">cryptography.x509.name</a>
  &#8226;   <a href="#django.contrib.auth.hashers">django.contrib.auth.hashers</a>
@@ -14993,6 +15004,7 @@ imported by:
 <span class="moduletype">Package</span>  <div class="import">
 imports:
     <a href="#blame_app">blame_app</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
 
   </div>
   <div class="import">
@@ -15005,6 +15017,7 @@ imported by:
  &#8226;   <a href="#blame_app.git_engine">blame_app.git_engine</a>
  &#8226;   <a href="#blame_app.migrations">blame_app.migrations</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.urls">blame_app.urls</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
@@ -15064,10 +15077,15 @@ imports:
     <a href="#blame_app.ai_engine">blame_app.ai_engine</a>
  &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
  &#8226;   <a href="#blame_app.ai_engine.prompts">blame_app.ai_engine.prompts</a>
+ &#8226;   <a href="#blame_app.git_engine.diff">blame_app.git_engine.diff</a>
  &#8226;   <a href="#blame_app.git_engine.log">blame_app.git_engine.log</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
+ &#8226;   <a href="#blame_app.git_engine.secrets">blame_app.git_engine.secrets</a>
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
  &#8226;   <a href="#dataclasses">dataclasses</a>
+ &#8226;   <a href="#json">json</a>
+ &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#re">re</a>
  &#8226;   <a href="#shlex">shlex</a>
  &#8226;   <a href="#typing">typing</a>
@@ -15108,6 +15126,7 @@ imports:
 imported by:
     <a href="#blame_app.ai_engine">blame_app.ai_engine</a>
  &#8226;   <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -15163,6 +15182,7 @@ imports:
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#os">os</a>
 
   </div>
@@ -15278,6 +15298,7 @@ imported by:
 imports:
     <a href="#blame_app.git_engine">blame_app.git_engine</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#dataclasses">dataclasses</a>
  &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#re">re</a>
@@ -15288,7 +15309,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blame_app.git_engine.log">blame_app.git_engine.log</a>
+    <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
+ &#8226;   <a href="#blame_app.git_engine.log">blame_app.git_engine.log</a>
  &#8226;   <a href="#blame_app.git_engine.stash">blame_app.git_engine.stash</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
@@ -15330,6 +15352,7 @@ imported by:
 imports:
     <a href="#blame_app.git_engine">blame_app.git_engine</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#dataclasses">dataclasses</a>
  &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#typing">typing</a>
@@ -15416,7 +15439,6 @@ imported by:
  &#8226;   <a href="#blame_app.git_engine.stash">blame_app.git_engine.stash</a>
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
- &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -15439,7 +15461,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blame_app.tests">blame_app.tests</a>
+    <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -15487,7 +15510,6 @@ imports:
 imported by:
     <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
  &#8226;   <a href="#blame_app.context_processors">blame_app.context_processors</a>
- &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -15503,7 +15525,9 @@ imported by:
 imports:
     <a href="#blame_app.git_engine">blame_app.git_engine</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#dataclasses">dataclasses</a>
+ &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#typing">typing</a>
 
   </div>
@@ -15528,6 +15552,8 @@ imports:
   <div class="import">
 imported by:
     <a href="#blame_app.migrations.0001_initial">blame_app.migrations.0001_initial</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
  &#8226;   <a href="#django">django</a>
 
   </div>
@@ -15554,20 +15580,112 @@ imported by:
 </div>
 
 <div class="node">
+  <a name="blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more"></a>
+  <a target="code" href="///C:/Users/gaura/OneDrive/Desktop/Mega/blame_app/migrations/0002_alter_blameconfig_options_agentmessage_user_and_more.py" type="text/plain"><tt>blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#blame_app.migrations">blame_app.migrations</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
+ &#8226;   <a href="#django.db">django.db</a>
+ &#8226;   <a href="#django.db.migrations">django.db.migrations</a>
+ &#8226;   <a href="#django.db.models">django.db.models</a>
+ &#8226;   <a href="#django.db.models.deletion">django.db.models.deletion</a>
+ &#8226;   <a href="#uuid">uuid</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#django">django</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="blame_app.migrations.0003_userrepositoryaccess"></a>
+  <a target="code" href="///C:/Users/gaura/OneDrive/Desktop/Mega/blame_app/migrations/0003_userrepositoryaccess.py" type="text/plain"><tt>blame_app.migrations.0003_userrepositoryaccess</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#blame_app.migrations">blame_app.migrations</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
+ &#8226;   <a href="#django.db">django.db</a>
+ &#8226;   <a href="#django.db.migrations">django.db.migrations</a>
+ &#8226;   <a href="#django.db.models">django.db.models</a>
+ &#8226;   <a href="#django.db.models.deletion">django.db.models.deletion</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#django">django</a>
+
+  </div>
+
+</div>
+
+<div class="node">
   <a name="blame_app.models"></a>
   <a target="code" href="///C:/Users/gaura/OneDrive/Desktop/Mega/blame_app/models.py" type="text/plain"><tt>blame_app.models</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#blame_app">blame_app</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#datetime">datetime</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
  &#8226;   <a href="#django.db">django.db</a>
  &#8226;   <a href="#django.db.models">django.db.models</a>
+ &#8226;   <a href="#django.utils">django.utils</a>
+ &#8226;   <a href="#django.utils.timezone">django.utils.timezone</a>
+ &#8226;   <a href="#json">json</a>
+ &#8226;   <a href="#uuid">uuid</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
+    <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
+ &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
  &#8226;   <a href="#blame_app.context_processors">blame_app.context_processors</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
+ &#8226;   <a href="#django">django</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="blame_app.security"></a>
+  <a target="code" href="///C:/Users/gaura/OneDrive/Desktop/Mega/blame_app/security.py" type="text/plain"><tt>blame_app.security</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#base64">base64</a>
+ &#8226;   <a href="#blame_app">blame_app</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
+ &#8226;   <a href="#django.core.cache">django.core.cache</a>
+ &#8226;   <a href="#django.http">django.http</a>
+ &#8226;   <a href="#functools">functools</a>
+ &#8226;   <a href="#hashlib">hashlib</a>
+ &#8226;   <a href="#logging">logging</a>
+ &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#re">re</a>
+ &#8226;   <a href="#secrets">secrets</a>
+ &#8226;   <a href="#tempfile">tempfile</a>
+ &#8226;   <a href="#time">time</a>
+ &#8226;   <a href="#typing">typing</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#blame_app.git_engine.diff">blame_app.git_engine.diff</a>
+ &#8226;   <a href="#blame_app.git_engine.merge">blame_app.git_engine.merge</a>
+ &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -15583,16 +15701,25 @@ imported by:
 imports:
     <a href="#blame_app">blame_app</a>
  &#8226;   <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
+ &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
  &#8226;   <a href="#blame_app.ai_engine.prompts">blame_app.ai_engine.prompts</a>
  &#8226;   <a href="#blame_app.git_engine.diff">blame_app.git_engine.diff</a>
- &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
  &#8226;   <a href="#blame_app.git_engine.secrets">blame_app.git_engine.secrets</a>
- &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
+ &#8226;   <a href="#datetime">datetime</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
+ &#8226;   <a href="#django.contrib.auth.models">django.contrib.auth.models</a>
+ &#8226;   <a href="#django.core.exceptions">django.core.exceptions</a>
  &#8226;   <a href="#django.test">django.test</a>
  &#8226;   <a href="#django.urls">django.urls</a>
+ &#8226;   <a href="#django.utils">django.utils</a>
+ &#8226;   <a href="#django.utils.timezone">django.utils.timezone</a>
  &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#subprocess">subprocess</a>
+ &#8226;   <a href="#tempfile">tempfile</a>
+ &#8226;   <a href="#unittest.mock">unittest.mock</a>
 
   </div>
   <div class="import">
@@ -15644,20 +15771,36 @@ imports:
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#django.conf">django.conf</a>
  &#8226;   <a href="#django.contrib">django.contrib</a>
+ &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
+ &#8226;   <a href="#django.contrib.auth.decorators">django.contrib.auth.decorators</a>
+ &#8226;   <a href="#django.contrib.auth.models">django.contrib.auth.models</a>
+ &#8226;   <a href="#django.contrib.auth.password_validation">django.contrib.auth.password_validation</a>
  &#8226;   <a href="#django.contrib.messages">django.contrib.messages</a>
+ &#8226;   <a href="#django.core.exceptions">django.core.exceptions</a>
+ &#8226;   <a href="#django.db">django.db</a>
+ &#8226;   <a href="#django.db.transaction">django.db.transaction</a>
  &#8226;   <a href="#django.http">django.http</a>
  &#8226;   <a href="#django.shortcuts">django.shortcuts</a>
+ &#8226;   <a href="#django.utils">django.utils</a>
+ &#8226;   <a href="#django.utils.timezone">django.utils.timezone</a>
  &#8226;   <a href="#django.views.decorators.csrf">django.views.decorators.csrf</a>
+ &#8226;   <a href="#django.views.decorators.http">django.views.decorators.http</a>
  &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#logging">logging</a>
  &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#re">re</a>
  &#8226;   <a href="#shlex">shlex</a>
+ &#8226;   <a href="#uuid">uuid</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#blame_app.urls">blame_app.urls</a>
+    <a href="#blame_app">blame_app</a>
+ &#8226;   <a href="#blame_app.context_processors">blame_app.context_processors</a>
+ &#8226;   <a href="#blame_app.urls">blame_app.urls</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
 
@@ -15671,6 +15814,7 @@ imported by:
 <span class="moduletype">Package</span>  <div class="import">
 imported by:
     <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
  &#8226;   <a href="#blame_core.urls">blame_core.urls</a>
  &#8226;   <a href="#blame_core.wsgi">blame_core.wsgi</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
@@ -15685,15 +15829,38 @@ imported by:
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#blame_core">blame_core</a>
+ &#8226;   <a href="#django.core.exceptions">django.core.exceptions</a>
  &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#secrets">secrets</a>
  &#8226;   <a href="#sys">sys</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="blame_core.settings_prod"></a>
+  <a target="code" href="///C:/Users/gaura/OneDrive/Desktop/Mega/blame_core/settings_prod.py" type="text/plain"><tt>blame_core.settings_prod</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#blame_core">blame_core</a>
+ &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#django.core.exceptions">django.core.exceptions</a>
+ &#8226;   <a href="#os">os</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
 
   </div>
 
@@ -21125,6 +21292,7 @@ imported by:
  &#8226;   <a href="#click.types">click.types</a>
  &#8226;   <a href="#click.utils">click.utils</a>
  &#8226;   <a href="#configparser">configparser</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
  &#8226;   <a href="#cryptography.utils">cryptography.utils</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
@@ -22325,8 +22493,10 @@ imports:
 imported by:
     <a href="#OpenSSL.SSL">OpenSSL.SSL</a>
  &#8226;   <a href="#OpenSSL.crypto">OpenSSL.crypto</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#cryptography.__about__">cryptography.__about__</a>
  &#8226;   <a href="#cryptography.exceptions">cryptography.exceptions</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat">cryptography.hazmat</a>
  &#8226;   <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
  &#8226;   <a href="#cryptography.hazmat.decrepit.ciphers.algorithms">cryptography.hazmat.decrepit.ciphers.algorithms</a>
@@ -22338,6 +22508,7 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ec">cryptography.hazmat.primitives.asymmetric.ec</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.algorithms">cryptography.hazmat.primitives.ciphers.algorithms</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.utils">cryptography.utils</a>
@@ -22387,7 +22558,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives._modes">cryptography.hazmat.primitives._modes</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ec">cryptography.hazmat.primitives.asymmetric.ec</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ed448">cryptography.hazmat.primitives.asymmetric.ed448</a>
@@ -22399,6 +22571,39 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#google.auth.crypt._cryptography_rsa">google.auth.crypt._cryptography_rsa</a>
  &#8226;   <a href="#google.auth.crypt.es">google.auth.crypt.es</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="cryptography.fernet"></a>
+  <a target="code" href="///C:/Users/gaura/AppData/Local/Programs/Python/Python312/Lib/site-packages/cryptography/fernet.py" type="text/plain"><tt>cryptography.fernet</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#base64">base64</a>
+ &#8226;   <a href="#binascii">binascii</a>
+ &#8226;   <a href="#collections.abc">collections.abc</a>
+ &#8226;   <a href="#cryptography">cryptography</a>
+ &#8226;   <a href="#cryptography.exceptions">cryptography.exceptions</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.ciphers">cryptography.hazmat.primitives.ciphers</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.algorithms">cryptography.hazmat.primitives.ciphers.algorithms</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hmac">cryptography.hazmat.primitives.hmac</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
+ &#8226;   <a href="#cryptography.utils">cryptography.utils</a>
+ &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#time">time</a>
+ &#8226;   <a href="#typing">typing</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
 
   </div>
 
@@ -22573,6 +22778,8 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.x448">cryptography.hazmat.primitives.asymmetric.x448</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.base">cryptography.hazmat.primitives.ciphers.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hmac">cryptography.hazmat.primitives.hmac</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.base">cryptography.hazmat.primitives.serialization.base</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
  &#8226;   <a href="#cryptography.x509.certificate_transparency">cryptography.x509.certificate_transparency</a>
@@ -22737,12 +22944,14 @@ imports:
  &#8226;   <a href="#cryptography.hazmat.primitives._serialization">cryptography.hazmat.primitives._serialization</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.constant_time">cryptography.hazmat.primitives.constant_time</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
  &#8226;   <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
  &#8226;   <a href="#cryptography.hazmat.primitives._asymmetric">cryptography.hazmat.primitives._asymmetric</a>
  &#8226;   <a href="#cryptography.hazmat.primitives._cipheralgorithm">cryptography.hazmat.primitives._cipheralgorithm</a>
@@ -22764,6 +22973,8 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers">cryptography.hazmat.primitives.ciphers</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.constant_time">cryptography.hazmat.primitives.constant_time</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hmac">cryptography.hazmat.primitives.hmac</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
@@ -23309,7 +23520,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.algorithms">cryptography.hazmat.primitives.ciphers.algorithms</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.base">cryptography.hazmat.primitives.ciphers.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
@@ -23334,7 +23546,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers">cryptography.hazmat.primitives.ciphers</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
@@ -23384,7 +23597,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers">cryptography.hazmat.primitives.ciphers</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.base">cryptography.hazmat.primitives.ciphers.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
@@ -23427,7 +23641,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
  &#8226;   <a href="#cryptography.hazmat.backends.openssl.backend">cryptography.hazmat.backends.openssl.backend</a>
  &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
  &#8226;   <a href="#cryptography.hazmat.primitives._serialization">cryptography.hazmat.primitives._serialization</a>
@@ -23436,12 +23651,54 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.padding">cryptography.hazmat.primitives.asymmetric.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.rsa">cryptography.hazmat.primitives.asymmetric.rsa</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.utils">cryptography.hazmat.primitives.asymmetric.utils</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hmac">cryptography.hazmat.primitives.hmac</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
  &#8226;   <a href="#google.auth.crypt._cryptography_rsa">google.auth.crypt._cryptography_rsa</a>
  &#8226;   <a href="#google.auth.crypt.es">google.auth.crypt.es</a>
  &#8226;   <a href="#google.auth.transport._custom_tls_signer">google.auth.transport._custom_tls_signer</a>
  &#8226;   <a href="#werkzeug.serving">werkzeug.serving</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="cryptography.hazmat.primitives.hmac"></a>
+  <a target="code" href="///C:/Users/gaura/AppData/Local/Programs/Python/Python312/Lib/site-packages/cryptography/hazmat/primitives/hmac.py" type="text/plain"><tt>cryptography.hazmat.primitives.hmac</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#cryptography.hazmat.bindings._rust">cryptography.hazmat.bindings._rust</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="cryptography.hazmat.primitives.padding"></a>
+  <a target="code" href="///C:/Users/gaura/AppData/Local/Programs/Python/Python312/Lib/site-packages/cryptography/hazmat/primitives/padding.py" type="text/plain"><tt>cryptography.hazmat.primitives.padding</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#abc">abc</a>
+ &#8226;   <a href="#cryptography">cryptography</a>
+ &#8226;   <a href="#cryptography.hazmat.bindings._rust">cryptography.hazmat.bindings._rust</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
+ &#8226;   <a href="#cryptography.utils">cryptography.utils</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#cryptography.fernet">cryptography.fernet</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
 
   </div>
 
@@ -23557,6 +23814,7 @@ imports:
 imported by:
     <a href="#OpenSSL.crypto">OpenSSL.crypto</a>
  &#8226;   <a href="#cryptography">cryptography</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat.decrepit.ciphers.algorithms">cryptography.hazmat.decrepit.ciphers.algorithms</a>
  &#8226;   <a href="#cryptography.hazmat.decrepit.ciphers.modes">cryptography.hazmat.decrepit.ciphers.modes</a>
  &#8226;   <a href="#cryptography.hazmat.primitives._cipheralgorithm">cryptography.hazmat.primitives._cipheralgorithm</a>
@@ -23575,6 +23833,7 @@ imported by:
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.base">cryptography.hazmat.primitives.ciphers.base</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.ciphers.modes">cryptography.hazmat.primitives.ciphers.modes</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.hashes">cryptography.hazmat.primitives.hashes</a>
+ &#8226;   <a href="#cryptography.hazmat.primitives.padding">cryptography.hazmat.primitives.padding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
@@ -24326,6 +24585,8 @@ imported by:
  &#8226;   <a href="#azure.core.pipeline.policies._utils">azure.core.pipeline.policies._utils</a>
  &#8226;   <a href="#azure.core.serialization">azure.core.serialization</a>
  &#8226;   <a href="#azure.core.utils._utils">azure.core.utils._utils</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#botocore.auth">botocore.auth</a>
  &#8226;   <a href="#botocore.compat">botocore.compat</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
@@ -25329,7 +25590,10 @@ imports:
  &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
  &#8226;   <a href="#blame_app.migrations">blame_app.migrations</a>
  &#8226;   <a href="#blame_app.migrations.0001_initial">blame_app.migrations.0001_initial</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.urls">blame_app.urls</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
@@ -26438,7 +26702,13 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.apps.config">django.apps.config</a>
  &#8226;   <a href="#django.apps.registry">django.apps.registry</a>
@@ -30746,7 +31016,7 @@ imported by:
 <span class="moduletype">Package</span>  <div class="import">
 imports:
     <a href="#django.contrib">django.contrib</a>
- &#8226;   <a href="#django.contrib.admindocs.views">django.contrib.admindocs.views</a>
+ &#8226;   <a href="#django.contrib.admindocs.utils">django.contrib.admindocs.utils</a>
 
   </div>
   <div class="import">
@@ -30846,6 +31116,7 @@ imports:
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
+ &#8226;   <a href="#django.contrib.admindocs">django.contrib.admindocs</a>
  &#8226;   <a href="#django.contrib.admindocs.middleware">django.contrib.admindocs.middleware</a>
  &#8226;   <a href="#django.contrib.admindocs.views">django.contrib.admindocs.views</a>
 
@@ -30886,7 +31157,6 @@ imports:
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
- &#8226;   <a href="#django.contrib.admindocs">django.contrib.admindocs</a>
  &#8226;   <a href="#django.contrib.admindocs.urls">django.contrib.admindocs.urls</a>
 
   </div>
@@ -30903,12 +31173,9 @@ imports:
  &#8226;   <a href="#django.conf">django.conf</a>
  &#8226;   <a href="#django.contrib">django.contrib</a>
  &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
- &#8226;   <a href="#django.contrib.auth.backends">django.contrib.auth.backends</a>
- &#8226;   <a href="#django.contrib.auth.forms">django.contrib.auth.forms</a>
  &#8226;   <a href="#django.contrib.auth.models">django.contrib.auth.models</a>
  &#8226;   <a href="#django.contrib.auth.password_validation">django.contrib.auth.password_validation</a>
  &#8226;   <a href="#django.contrib.auth.signals">django.contrib.auth.signals</a>
- &#8226;   <a href="#django.contrib.auth.views">django.contrib.auth.views</a>
  &#8226;   <a href="#django.core.exceptions">django.core.exceptions</a>
  &#8226;   <a href="#django.middleware.csrf">django.middleware.csrf</a>
  &#8226;   <a href="#django.utils.crypto">django.utils.crypto</a>
@@ -30920,7 +31187,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.options">django.contrib.admin.options</a>
  &#8226;   <a href="#django.contrib.admin.sites">django.contrib.admin.sites</a>
@@ -31043,7 +31311,6 @@ imports:
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
- &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
  &#8226;   <a href="#django.contrib.auth.middleware">django.contrib.auth.middleware</a>
  &#8226;   <a href="#django.test.signals">django.test.signals</a>
 
@@ -31138,7 +31405,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.sites">django.contrib.admin.sites</a>
  &#8226;   <a href="#django.contrib.admin.views.decorators">django.contrib.admin.views.decorators</a>
@@ -31179,7 +31447,6 @@ imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.forms">django.contrib.admin.forms</a>
- &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
  &#8226;   <a href="#django.contrib.auth.admin">django.contrib.auth.admin</a>
  &#8226;   <a href="#django.contrib.auth.views">django.contrib.auth.views</a>
  &#8226;   <a href="#django.test.signals">django.test.signals</a>
@@ -31734,7 +32001,9 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
  &#8226;   <a href="#django.contrib.auth.admin">django.contrib.auth.admin</a>
@@ -31770,7 +32039,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
  &#8226;   <a href="#django.contrib.auth.base_user">django.contrib.auth.base_user</a>
@@ -31943,7 +32213,6 @@ imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.sites">django.contrib.admin.sites</a>
- &#8226;   <a href="#django.contrib.auth">django.contrib.auth</a>
  &#8226;   <a href="#django.contrib.auth.decorators">django.contrib.auth.decorators</a>
  &#8226;   <a href="#django.contrib.auth.middleware">django.contrib.auth.middleware</a>
  &#8226;   <a href="#django.contrib.auth.mixins">django.contrib.auth.mixins</a>
@@ -32616,6 +32885,7 @@ imported by:
 imports:
     <a href="#django.contrib">django.contrib</a>
  &#8226;   <a href="#django.contrib.gis.forms">django.contrib.gis.forms</a>
+ &#8226;   <a href="#django.contrib.gis.gdal">django.contrib.gis.gdal</a>
 
   </div>
   <div class="import">
@@ -32903,7 +33173,7 @@ imported by:
   <a target="code" href="///C:/Users/gaura/AppData/Local/Programs/Python/Python312/Lib/site-packages/django/contrib/gis/db/backends/mysql/introspection.py" type="text/plain"><tt>django.contrib.gis.db.backends.mysql.introspection</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
-    <a href="#MySQLdb">MySQLdb</a>
+    <a href="#'MySQLdb.constants'">'MySQLdb.constants'</a>
  &#8226;   <a href="#django.contrib.gis.db.backends.mysql">django.contrib.gis.db.backends.mysql</a>
  &#8226;   <a href="#django.contrib.gis.gdal">django.contrib.gis.gdal</a>
  &#8226;   <a href="#django.db.backends.mysql.introspection">django.db.backends.mysql.introspection</a>
@@ -33922,7 +34192,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#django.contrib.gis.db.backends.base.models">django.contrib.gis.db.backends.base.models</a>
+    <a href="#django.contrib.gis">django.contrib.gis</a>
+ &#8226;   <a href="#django.contrib.gis.db.backends.base.models">django.contrib.gis.db.backends.base.models</a>
  &#8226;   <a href="#django.contrib.gis.db.backends.mysql.introspection">django.contrib.gis.db.backends.mysql.introspection</a>
  &#8226;   <a href="#django.contrib.gis.db.backends.postgis.introspection">django.contrib.gis.db.backends.postgis.introspection</a>
  &#8226;   <a href="#django.contrib.gis.db.backends.postgis.operations">django.contrib.gis.db.backends.postgis.operations</a>
@@ -38184,7 +38455,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.sessions.backends.cache">django.contrib.sessions.backends.cache</a>
  &#8226;   <a href="#django.contrib.sessions.backends.cached_db">django.contrib.sessions.backends.cached_db</a>
@@ -38904,7 +39176,11 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.apps.config">django.apps.config</a>
  &#8226;   <a href="#django.apps.registry">django.apps.registry</a>
@@ -41368,7 +41644,10 @@ imports:
   <div class="import">
 imported by:
     <a href="#blame_app.migrations.0001_initial">blame_app.migrations.0001_initial</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.checks">django.contrib.admin.checks</a>
@@ -42094,7 +42373,7 @@ imported by:
   <a target="code" href="///C:/Users/gaura/AppData/Local/Programs/Python/Python312/Lib/site-packages/django/db/backends/mysql/introspection.py" type="text/plain"><tt>django.db.backends.mysql.introspection</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
-    <a href="#'MySQLdb.constants'">'MySQLdb.constants'</a>
+    <a href="#MySQLdb">MySQLdb</a>
  &#8226;   <a href="#collections">collections</a>
  &#8226;   <a href="#django.db.backends.base.introspection">django.db.backends.base.introspection</a>
  &#8226;   <a href="#django.db.backends.mysql">django.db.backends.mysql</a>
@@ -43107,6 +43386,8 @@ imports:
   <div class="import">
 imported by:
     <a href="#blame_app.migrations.0001_initial">blame_app.migrations.0001_initial</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.migrations.0001_initial">django.contrib.admin.migrations.0001_initial</a>
@@ -43720,6 +44001,8 @@ imports:
   <div class="import">
 imported by:
     <a href="#blame_app.migrations.0001_initial">blame_app.migrations.0001_initial</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
  &#8226;   <a href="#blame_app.models">blame_app.models</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
@@ -44187,7 +44470,9 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.migrations.0003_userrepositoryaccess">blame_app.migrations.0003_userrepositoryaccess</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.utils">django.contrib.admin.utils</a>
  &#8226;   <a href="#django.contrib.contenttypes.fields">django.contrib.contenttypes.fields</a>
@@ -45515,7 +45800,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.options">django.contrib.admin.options</a>
  &#8226;   <a href="#django.contrib.auth.admin">django.contrib.auth.admin</a>
@@ -45985,7 +46271,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blame_app.views">blame_app.views</a>
+    <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.options">django.contrib.admin.options</a>
@@ -48185,7 +48472,6 @@ imports:
     <a href="#django">django</a>
  &#8226;   <a href="#django.utils.archive">django.utils.archive</a>
  &#8226;   <a href="#django.utils.dateformat">django.utils.dateformat</a>
- &#8226;   <a href="#django.utils.feedgenerator">django.utils.feedgenerator</a>
  &#8226;   <a href="#django.utils.numberformat">django.utils.numberformat</a>
  &#8226;   <a href="#django.utils.termcolors">django.utils.termcolors</a>
  &#8226;   <a href="#django.utils.tree">django.utils.tree</a>
@@ -48193,7 +48479,10 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.filters">django.contrib.admin.filters</a>
  &#8226;   <a href="#django.contrib.admin.migrations.0002_logentry_remove_auto_add">django.contrib.admin.migrations.0002_logentry_remove_auto_add</a>
@@ -48925,7 +49214,6 @@ imported by:
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.gis.feeds">django.contrib.gis.feeds</a>
  &#8226;   <a href="#django.contrib.syndication.views">django.contrib.syndication.views</a>
- &#8226;   <a href="#django.utils">django.utils</a>
 
   </div>
 
@@ -49682,7 +49970,10 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
  &#8226;   <a href="#django.contrib.admin.filters">django.contrib.admin.filters</a>
  &#8226;   <a href="#django.contrib.admin.migrations.0002_logentry_remove_auto_add">django.contrib.admin.migrations.0002_logentry_remove_auto_add</a>
@@ -50368,7 +50659,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#blamestorm.py">blamestorm.py</a>
+    <a href="#blame_app.views">blame_app.views</a>
+ &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#django">django</a>
 
   </div>
@@ -54472,6 +54764,7 @@ imported by:
  &#8226;   <a href="#azure.core.pipeline.transport._requests_trio">azure.core.pipeline.transport._requests_trio</a>
  &#8226;   <a href="#azure.core.serialization">azure.core.serialization</a>
  &#8226;   <a href="#azure.core.settings">azure.core.settings</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#boto3.resources.factory">boto3.resources.factory</a>
  &#8226;   <a href="#boto3.s3.inject">boto3.s3.inject</a>
@@ -56670,18 +56963,16 @@ imports:
  &#8226;   <a href="#google.genai._base_transformers">google.genai._base_transformers</a>
  &#8226;   <a href="#google.genai._common">google.genai._common</a>
  &#8226;   <a href="#google.genai._extra_utils">google.genai._extra_utils</a>
- &#8226;   <a href="#google.genai._interactions">google.genai._interactions</a>
  &#8226;   <a href="#google.genai._interactions_continuation">google.genai._interactions_continuation</a>
  &#8226;   <a href="#google.genai._live_converters">google.genai._live_converters</a>
+ &#8226;   <a href="#google.genai._local_tokenizer_loader">google.genai._local_tokenizer_loader</a>
  &#8226;   <a href="#google.genai._mcp_utils">google.genai._mcp_utils</a>
  &#8226;   <a href="#google.genai._tokens_converters">google.genai._tokens_converters</a>
  &#8226;   <a href="#google.genai._transformers">google.genai._transformers</a>
  &#8226;   <a href="#google.genai.client">google.genai.client</a>
- &#8226;   <a href="#google.genai.decisions">google.genai.decisions</a>
  &#8226;   <a href="#google.genai.environments">google.genai.environments</a>
  &#8226;   <a href="#google.genai.errors">google.genai.errors</a>
  &#8226;   <a href="#google.genai.interactions">google.genai.interactions</a>
- &#8226;   <a href="#google.genai.local_tokenizer">google.genai.local_tokenizer</a>
  &#8226;   <a href="#google.genai.types">google.genai.types</a>
  &#8226;   <a href="#google.genai.version">google.genai.version</a>
  &#8226;   <a href="#google.genai.voices">google.genai.voices</a>
@@ -69723,7 +70014,6 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
- &#8226;   <a href="#google.genai">google.genai</a>
  &#8226;   <a href="#google.genai._interactions.core">google.genai._interactions.core</a>
  &#8226;   <a href="#google.genai.tests.interactions.test_integration">google.genai.tests.interactions.test_integration</a>
 
@@ -69913,6 +70203,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
+ &#8226;   <a href="#google.genai">google.genai</a>
  &#8226;   <a href="#google.genai.local_tokenizer">google.genai.local_tokenizer</a>
  &#8226;   <a href="#google.genai.tests.local_tokenizer.test_local_tokenizer_loader">google.genai.tests.local_tokenizer.test_local_tokenizer_loader</a>
 
@@ -70384,7 +70675,6 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
- &#8226;   <a href="#google.genai">google.genai</a>
  &#8226;   <a href="#google.genai.tests.gaos.test_decisions">google.genai.tests.gaos.test_decisions</a>
 
   </div>
@@ -70717,7 +71007,6 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
- &#8226;   <a href="#google.genai">google.genai</a>
  &#8226;   <a href="#google.genai.tests.local_tokenizer.test_local_tokenizer">google.genai.tests.local_tokenizer.test_local_tokenizer</a>
 
   </div>
@@ -71606,6 +71895,7 @@ imported by:
 imports:
     <a href="#google.genai.tests">google.genai.tests</a>
  &#8226;   <a href="#google.genai.tests.caches">google.genai.tests.caches</a>
+ &#8226;   <a href="#google.genai.tests.caches.constants">google.genai.tests.caches.constants</a>
 
   </div>
   <div class="import">
@@ -71638,6 +71928,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
+ &#8226;   <a href="#google.genai.tests.caches">google.genai.tests.caches</a>
  &#8226;   <a href="#google.genai.tests.caches.test_create_custom_url">google.genai.tests.caches.test_create_custom_url</a>
  &#8226;   <a href="#google.genai.tests.caches.test_delete">google.genai.tests.caches.test_delete</a>
  &#8226;   <a href="#google.genai.tests.caches.test_delete_custom_url">google.genai.tests.caches.test_delete_custom_url</a>
@@ -74083,6 +74374,7 @@ imported by:
 imports:
     <a href="#google.genai.tests">google.genai.tests</a>
  &#8226;   <a href="#google.genai.tests.models">google.genai.tests.models</a>
+ &#8226;   <a href="#google.genai.tests.models.test_generate_content_tools">google.genai.tests.models.test_generate_content_tools</a>
 
   </div>
   <div class="import">
@@ -74654,6 +74946,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#blamestorm.py">blamestorm.py</a>
+ &#8226;   <a href="#google.genai.tests.models">google.genai.tests.models</a>
  &#8226;   <a href="#google.genai.tests.models.test_function_call_streaming">google.genai.tests.models.test_function_call_streaming</a>
 
   </div>
@@ -80328,6 +80621,7 @@ imported by:
  &#8226;   <a href="#aiohttp.client_reqrep">aiohttp.client_reqrep</a>
  &#8226;   <a href="#aiohttp.web_urldispatcher">aiohttp.web_urldispatcher</a>
  &#8226;   <a href="#aiohttp.web_ws">aiohttp.web_ws</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#botocore.auth">botocore.auth</a>
  &#8226;   <a href="#botocore.compat">botocore.compat</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
@@ -87244,7 +87538,9 @@ imported by:
  &#8226;   <a href="#azure.core.rest._helpers">azure.core.rest._helpers</a>
  &#8226;   <a href="#azure.core.rest._http_response_impl">azure.core.rest._http_response_impl</a>
  &#8226;   <a href="#azure.core.serialization">azure.core.serialization</a>
+ &#8226;   <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
  &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#botocore.auth">botocore.auth</a>
@@ -87979,6 +88275,7 @@ imported by:
  &#8226;   <a href="#azure.core.pipeline.transport._requests_trio">azure.core.pipeline.transport._requests_trio</a>
  &#8226;   <a href="#azure.core.settings">azure.core.settings</a>
  &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#boto3">boto3</a>
  &#8226;   <a href="#boto3.crt">boto3.crt</a>
@@ -97055,7 +97352,6 @@ imported by:
 imports:
     <a href="#opentelemetry.semconv">opentelemetry.semconv</a>
  &#8226;   <a href="#opentelemetry.semconv.attributes.code_attributes">opentelemetry.semconv.attributes.code_attributes</a>
- &#8226;   <a href="#opentelemetry.semconv.attributes.exception_attributes">opentelemetry.semconv.attributes.exception_attributes</a>
 
   </div>
   <div class="import">
@@ -97122,7 +97418,6 @@ imported by:
     <a href="#opentelemetry.sdk._logs._internal">opentelemetry.sdk._logs._internal</a>
  &#8226;   <a href="#opentelemetry.sdk._logs._internal._exceptions">opentelemetry.sdk._logs._internal._exceptions</a>
  &#8226;   <a href="#opentelemetry.sdk.trace">opentelemetry.sdk.trace</a>
- &#8226;   <a href="#opentelemetry.semconv.attributes">opentelemetry.semconv.attributes</a>
 
   </div>
 
@@ -97692,6 +97987,7 @@ imported by:
  &#8226;   <a href="#azure.core.settings">azure.core.settings</a>
  &#8226;   <a href="#azure.core.utils._pipeline_transport_rest_shared">azure.core.utils._pipeline_transport_rest_shared</a>
  &#8226;   <a href="#bdb">bdb</a>
+ &#8226;   <a href="#blame_app.ai_engine.agent_runner">blame_app.ai_engine.agent_runner</a>
  &#8226;   <a href="#blame_app.ai_engine.gemini_client">blame_app.ai_engine.gemini_client</a>
  &#8226;   <a href="#blame_app.context_processors">blame_app.context_processors</a>
  &#8226;   <a href="#blame_app.git_engine.bisect">blame_app.git_engine.bisect</a>
@@ -97699,9 +97995,12 @@ imported by:
  &#8226;   <a href="#blame_app.git_engine.merge">blame_app.git_engine.merge</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
  &#8226;   <a href="#blame_app.git_engine.secrets">blame_app.git_engine.secrets</a>
+ &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#blame_core.settings_prod">blame_core.settings_prod</a>
  &#8226;   <a href="#blame_core.wsgi">blame_core.wsgi</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#boto3.compat">boto3.compat</a>
@@ -97748,6 +98047,7 @@ imported by:
  &#8226;   <a href="#concurrent.futures.thread">concurrent.futures.thread</a>
  &#8226;   <a href="#configparser">configparser</a>
  &#8226;   <a href="#contextlib">contextlib</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
  &#8226;   <a href="#cryptography.x509.base">cryptography.x509.base</a>
  &#8226;   <a href="#ctypes">ctypes</a>
@@ -98667,6 +98967,7 @@ imported by:
  &#8226;   <a href="#aiohttp.web_urldispatcher">aiohttp.web_urldispatcher</a>
  &#8226;   <a href="#anyio._core._fileio">anyio._core._fileio</a>
  &#8226;   <a href="#anyio.streams.file">anyio.streams.file</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
  &#8226;   <a href="#botocore.utils">botocore.utils</a>
  &#8226;   <a href="#chardet.models._format">chardet.models._format</a>
@@ -116431,6 +116732,8 @@ imported by:
  &#8226;   <a href="#blame_app.git_engine.secrets">blame_app.git_engine.secrets</a>
  &#8226;   <a href="#blame_app.git_engine.stash">blame_app.git_engine.stash</a>
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#boto3.dynamodb.conditions">boto3.dynamodb.conditions</a>
  &#8226;   <a href="#boto3.resources.params">boto3.resources.params</a>
@@ -120999,7 +121302,9 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#django.utils.crypto">django.utils.crypto</a>
+    <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blame_core.settings">blame_core.settings</a>
+ &#8226;   <a href="#django.utils.crypto">django.utils.crypto</a>
  &#8226;   <a href="#django.utils.csp">django.utils.csp</a>
  &#8226;   <a href="#django.utils.text">django.utils.text</a>
  &#8226;   <a href="#google.auth.transport._mtls_helper">google.auth.transport._mtls_helper</a>
@@ -127534,6 +127839,7 @@ imported by:
  &#8226;   <a href="#asyncio.windows_utils">asyncio.windows_utils</a>
  &#8226;   <a href="#blame_app.git_engine.diff">blame_app.git_engine.diff</a>
  &#8226;   <a href="#blame_app.git_engine.runner">blame_app.git_engine.runner</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
  &#8226;   <a href="#click.shell_completion">click.shell_completion</a>
@@ -128281,6 +128587,8 @@ imported by:
  &#8226;   <a href="#aiohttp.web_request">aiohttp.web_request</a>
  &#8226;   <a href="#anyio._core._tempfile">anyio._core._tempfile</a>
  &#8226;   <a href="#asyncio.windows_utils">asyncio.windows_utils</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
+ &#8226;   <a href="#blame_app.tests">blame_app.tests</a>
  &#8226;   <a href="#botocore.utils">botocore.utils</a>
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
  &#8226;   <a href="#ctypes.util">ctypes.util</a>
@@ -128867,6 +129175,7 @@ imported by:
  &#8226;   <a href="#azure.core.pipeline.policies._retry">azure.core.pipeline.policies._retry</a>
  &#8226;   <a href="#azure.core.pipeline.policies._retry_async">azure.core.pipeline.policies._retry_async</a>
  &#8226;   <a href="#azure.core.pipeline.transport._base">azure.core.pipeline.transport._base</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#blamestorm.py">blamestorm.py</a>
  &#8226;   <a href="#botocore.auth">botocore.auth</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
@@ -128880,6 +129189,7 @@ imported by:
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
  &#8226;   <a href="#click._winconsole">click._winconsole</a>
  &#8226;   <a href="#concurrent.futures._base">concurrent.futures._base</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#datetime">datetime</a>
  &#8226;   <a href="#dateutil.parser._parser">dateutil.parser._parser</a>
  &#8226;   <a href="#dateutil.tz.tz">dateutil.tz.tz</a>
@@ -130052,6 +130362,7 @@ imported by:
  &#8226;   <a href="#blame_app.git_engine.stash">blame_app.git_engine.stash</a>
  &#8226;   <a href="#blame_app.git_engine.status">blame_app.git_engine.status</a>
  &#8226;   <a href="#blame_app.git_engine.time_travel">blame_app.git_engine.time_travel</a>
+ &#8226;   <a href="#blame_app.security">blame_app.security</a>
  &#8226;   <a href="#botocore.endpoint_provider">botocore.endpoint_provider</a>
  &#8226;   <a href="#botocore.model">botocore.model</a>
  &#8226;   <a href="#botocore.tokens">botocore.tokens</a>
@@ -130077,6 +130388,7 @@ imported by:
  &#8226;   <a href="#click.types">click.types</a>
  &#8226;   <a href="#click.utils">click.utils</a>
  &#8226;   <a href="#cryptography.exceptions">cryptography.exceptions</a>
+ &#8226;   <a href="#cryptography.fernet">cryptography.fernet</a>
  &#8226;   <a href="#cryptography.hazmat.backends">cryptography.hazmat.backends</a>
  &#8226;   <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.dsa">cryptography.hazmat.primitives.asymmetric.dsa</a>
@@ -132566,7 +132878,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#django.test.testcases">django.test.testcases</a>
+    <a href="#blame_app.tests">blame_app.tests</a>
+ &#8226;   <a href="#django.test.testcases">django.test.testcases</a>
  &#8226;   <a href="#google.genai._test_api_client">google.genai._test_api_client</a>
  &#8226;   <a href="#google.genai.tests.afc.test_generate_content_stream_afc">google.genai.tests.afc.test_generate_content_stream_afc</a>
  &#8226;   <a href="#google.genai.tests.afc.test_get_max_remote_calls_for_afc">google.genai.tests.afc.test_get_max_remote_calls_for_afc</a>
@@ -134181,6 +134494,9 @@ imports:
 imported by:
     <a href="#aiohttp.multipart">aiohttp.multipart</a>
  &#8226;   <a href="#azure.core.pipeline.policies._universal">azure.core.pipeline.policies._universal</a>
+ &#8226;   <a href="#blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more">blame_app.migrations.0002_alter_blameconfig_options_agentmessage_user_and_more</a>
+ &#8226;   <a href="#blame_app.models">blame_app.models</a>
+ &#8226;   <a href="#blame_app.views">blame_app.views</a>
  &#8226;   <a href="#botocore.credentials">botocore.credentials</a>
  &#8226;   <a href="#botocore.endpoint">botocore.endpoint</a>
  &#8226;   <a href="#botocore.handlers">botocore.handlers</a>

@@ -145,8 +145,8 @@ def print_active_repo_details(target_repo: str, web_url: str = None):
     # AI Configuration Status
     try:
         config = BlameConfig.get_solo()
-        api_key = config.gemini_api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        ai_status = f"Configured [Model: {config.gemini_model}]" if api_key else "Not configured (set in Settings or GEMINI_API_KEY)"
+        has_key = config.has_gemini_api_key() or bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+        ai_status = f"Configured [Model: {config.gemini_model}]" if has_key else "Not configured (set in Settings or GEMINI_API_KEY)"
         print(f"\n  [AI] AI Engine      : Google Gemini -- {ai_status}")
     except Exception:
         pass
@@ -257,7 +257,7 @@ Examples:
     print("  Press Ctrl+C to stop the server.\n")
 
     try:
-        call_command("runserver", f"{args.host}:{active_port}", use_reloader=False)
+        call_command("runserver", f"{args.host}:{active_port}", use_reloader=False, insecure_serving=True)
     except KeyboardInterrupt:
         print("\n\n  ⚡ Blamestorm server stopped. Goodbye!")
     except Exception as e:

@@ -157,14 +157,7 @@ function submitAddRemote() {
     showToast('Both remote name and URL are required', 'warning');
     return;
   }
-  // Run custom add_remote action
-  fetch('/api/git-command/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'create_branch' }) // dummy to check
-  });
-  // Use runGitAction
-  runGitAction('git_fetch', { remote: name }); // fetch triggers reload
+  runGitAction('git_fetch', { remote: name });
 }
 
 function runRemoveRemote(name) {

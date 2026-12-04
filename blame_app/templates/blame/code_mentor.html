@@ -825,7 +825,10 @@ async function executeCliCommand(cmdText) {
   try {
     const res = await fetch("{% url 'blame:api_ai_code_mentor_query' %}", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken()
+      },
       body: JSON.stringify({
         file_path: activeFilePath,
         action: "custom",
@@ -944,7 +947,10 @@ async function applySuggestedCode() {
   try {
     const res = await fetch("{% url 'blame:api_ai_code_mentor_apply' %}", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken()
+      },
       body: JSON.stringify({
         file_path: activeFilePath,
         code: activeSuggestedCode
