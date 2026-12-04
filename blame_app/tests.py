@@ -12,7 +12,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from blame_core.settings_prod import validate_production_settings
+from .security import validate_production_settings
 
 from .ai_engine.agent_runner import (
     classify_command_safety,
@@ -328,10 +328,26 @@ class SecurityRegressionTests(TestCase):
             client_a_switched = self._login_into_repo(self.operator_a, self.repo_two_dir)
             switched_resp = client_a_switched.post(
                 reverse("blame:api_agent_approve"),
-                json.dumps({"approval_id": approval_id}),
+                json.dumps({"approval_id": approval_id, "decision": "approve"}),
                 content_type="application/json",
             )
             self.assertEqual(switched_resp.status_code, 409)
+
+            # 6b. Invalid or omitted decision MUST be rejected (400) and never execute
+            for bad_decision_payload in (
+                {"approval_id": approval_id},
+                {"approval_id": approval_id, "decision": ""},
+                {"approval_id": approval_id, "decision": "deny"},
+                {"approval_id": approval_id, "decision": "cancel"},
+                {"approval_id": approval_id, "decision": "yes"},
+            ):
+                bad_dec_resp = client_a.post(
+                    reverse("blame:api_agent_approve"),
+                    json.dumps(bad_decision_payload),
+                    content_type="application/json",
+                )
+                self.assertEqual(bad_dec_resp.status_code, 400)
+                self.assertEqual(AgentApproval.objects.get(id=approval_id).status, "pending")
 
             # 7. Valid execution on matching repo succeeds and is recorded in AuditLog
             ok_resp = client_a.post(
@@ -346,7 +362,7 @@ class SecurityRegressionTests(TestCase):
             # 8. Replay fails (409)
             replay_resp = client_a.post(
                 reverse("blame:api_agent_approve"),
-                json.dumps({"approval_id": approval_id}),
+                json.dumps({"approval_id": approval_id, "decision": "approve"}),
                 content_type="application/json",
             )
             self.assertEqual(replay_resp.status_code, 409)
@@ -364,7 +380,7 @@ class SecurityRegressionTests(TestCase):
             )
             exp_resp = client_a.post(
                 reverse("blame:api_agent_approve"),
-                json.dumps({"approval_id": str(expired_approval.id)}),
+                json.dumps({"approval_id": str(expired_approval.id), "decision": "approve"}),
                 content_type="application/json",
             )
             self.assertEqual(exp_resp.status_code, 410)
@@ -556,20 +572,70 @@ class SecurityRegressionTests(TestCase):
             )
             self.assertEqual(resp.status_code, 403)
 
-    # F-07: Production settings checks
+    # F-07: Production settings, HTTPS auto-hardening, and shared cache validation
     def test_production_settings_validation_and_defaults(self):
         self.assertFalse(settings.DEBUG)
         self.assertNotIn("*", settings.ALLOWED_HOSTS)
         self.assertNotIn("django-insecure-", settings.SECRET_KEY)
         self.assertGreaterEqual(len(settings.AUTH_PASSWORD_VALIDATORS), 3)
 
+        valid_https = dict(
+            session_cookie_secure=True,
+            csrf_cookie_secure=True,
+            secure_ssl_redirect=True,
+            secure_hsts_seconds=31536000,
+            cache_backend="django.core.cache.backends.filebased.FileBasedCache",
+        )
         with self.assertRaises(ImproperlyConfigured):
-            validate_production_settings(debug=True, allowed_hosts=["example.com"], secret_key="A" * 40)
+            validate_production_settings(debug=True, allowed_hosts=["example.com"], secret_key="A" * 40, **valid_https)
         with self.assertRaises(ImproperlyConfigured):
-            validate_production_settings(debug=False, allowed_hosts=["*"], secret_key="A" * 40)
+            validate_production_settings(debug=False, allowed_hosts=["*"], secret_key="A" * 40, **valid_https)
         with self.assertRaises(ImproperlyConfigured):
-            validate_production_settings(debug=False, allowed_hosts=["example.com"], secret_key="django-insecure-short")
-        validate_production_settings(debug=False, allowed_hosts=["example.com"], secret_key="X" * 40)
+            validate_production_settings(debug=False, allowed_hosts=["example.com"], secret_key="django-insecure-short", **valid_https)
+        with self.assertRaises(ImproperlyConfigured):
+            validate_production_settings(
+                debug=False,
+                allowed_hosts=["example.com"],
+                secret_key="X" * 40,
+                session_cookie_secure=False,
+                csrf_cookie_secure=True,
+                secure_ssl_redirect=True,
+                secure_hsts_seconds=31536000,
+                cache_backend="django.core.cache.backends.filebased.FileBasedCache",
+            )
+        with self.assertRaises(ImproperlyConfigured):
+            validate_production_settings(
+                debug=False,
+                allowed_hosts=["example.com"],
+                secret_key="X" * 40,
+                session_cookie_secure=True,
+                csrf_cookie_secure=True,
+                secure_ssl_redirect=True,
+                secure_hsts_seconds=31536000,
+                cache_backend="django.core.cache.backends.locmem.LocMemCache",
+            )
+        validate_production_settings(debug=False, allowed_hosts=["example.com"], secret_key="X" * 40, **valid_https)
+
+        # Verify importing settings with BLAMESTORM_ENV=production enables HTTPS & FileBasedCache automatically
+        prod_env = os.environ.copy()
+        prod_env["BLAMESTORM_ENV"] = "production"
+        prod_env["DJANGO_SECRET_KEY"] = "P" * 48
+        prod_env["DJANGO_ALLOWED_HOSTS"] = "blame.example.com"
+        prod_env.pop("BLAMESTORM_HTTPS", None)
+        out = subprocess.check_output(
+            [
+                "python",
+                "-c",
+                "import os; os.environ['DJANGO_SETTINGS_MODULE']='blame_core.settings'; "
+                "from django.conf import settings; "
+                "print(settings.SESSION_COOKIE_SECURE, settings.CSRF_COOKIE_SECURE, "
+                "settings.SECURE_SSL_REDIRECT, settings.SECURE_HSTS_SECONDS, settings.CACHES['default']['BACKEND'])",
+            ],
+            env=prod_env,
+            text=True,
+        ).strip()
+        self.assertIn("True True True 31536000", out)
+        self.assertNotIn("LocMemCache", out)
 
     # F-08: Gemini API key encrypted at rest and never rendered into HTML
     def test_gemini_api_key_encrypted_and_never_in_html(self):
@@ -621,3 +687,60 @@ class SecurityRegressionTests(TestCase):
             self.assertEqual(commit_resp.status_code, 200)
             log_out = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=self.repo_dir, text=True).strip()
             self.assertEqual(log_out, "1")
+
+    # Fail-closed when no approved workspace is configured (never falls back to os.getcwd())
+    def test_unconfigured_workspace_fails_closed_without_cwd_fallback(self):
+        with override_settings(APPROVED_WORKSPACE_ROOTS=[]):
+            client_a = self._login_into_repo(self.operator_a, repo_path=None)
+            for route_name, body in (
+                ("blame:api_git_command", {"action": "stage_all"}),
+                ("blame:api_secret_scan", {}),
+                ("blame:api_agent_turn", {"intent": "status"}),
+                ("blame:api_save_workflow", {"name": "ci", "yaml_content": "name: ci"}),
+            ):
+                resp = client_a.post(reverse(route_name), json.dumps(body), content_type="application/json")
+                self.assertEqual(resp.status_code, 403, f"Expected 403 when workspace unconfigured for {route_name}")
+
+            staging_resp = client_a.get(reverse("blame:staging"))
+            self.assertEqual(staging_resp.status_code, 403)
+
+            dash_resp = client_a.get(reverse("blame:dashboard"))
+            self.assertEqual(dash_resp.status_code, 200)
+            self.assertFalse(dash_resp.context["is_valid"])
+            self.assertEqual(dash_resp.context["current_repo_path"], "")
+
+    # API endpoints must never disclose raw exception messages or internal stack strings
+    def test_api_endpoints_suppress_raw_exception_details(self):
+        with override_settings(APPROVED_WORKSPACE_ROOTS=[self.workspace_dir]):
+            client_a = self._login_into_repo(self.operator_a, self.repo_dir)
+            secret_trace = "SENSITIVE_INTERNAL_EXCEPTION_C:\\secret\\path"
+
+            with patch.object(GeminiClient, "generate_commit_suggestions", side_effect=RuntimeError(secret_trace)):
+                r1 = client_a.post(reverse("blame:api_ai_commit"), json.dumps({}), content_type="application/json")
+                self.assertEqual(r1.status_code, 500)
+                self.assertNotIn(secret_trace, r1.content.decode("utf-8"))
+
+            with patch.object(GeminiClient, "mentor_query", side_effect=RuntimeError(secret_trace)):
+                r2 = client_a.post(reverse("blame:api_ai_mentor"), json.dumps({"query_type": "explain"}), content_type="application/json")
+                self.assertEqual(r2.status_code, 500)
+                self.assertNotIn(secret_trace, r2.content.decode("utf-8"))
+
+            with patch("blame_app.views.stage_all", side_effect=RuntimeError(secret_trace)):
+                r3 = client_a.post(reverse("blame:api_git_command"), json.dumps({"action": "stage_all"}), content_type="application/json")
+                self.assertEqual(r3.status_code, 500)
+                self.assertNotIn(secret_trace, r3.content.decode("utf-8"))
+
+            with patch("blame_app.views.atomic_write_text", side_effect=RuntimeError(secret_trace)):
+                r4 = client_a.post(
+                    reverse("blame:api_ai_code_mentor_apply"),
+                    json.dumps({"file_path": "hello.py", "code": "x = 1"}),
+                    content_type="application/json",
+                )
+                self.assertEqual(r4.status_code, 500)
+                self.assertNotIn(secret_trace, r4.content.decode("utf-8"))
+
+            with patch.object(GeminiClient, "generate", side_effect=RuntimeError(secret_trace)):
+                c_test = GeminiClient(api_key="dummy-key", model="gemini-2.5-flash")
+                res = c_test.test_connection()
+                self.assertFalse(res["success"])
+                self.assertNotIn(secret_trace, res["error"])

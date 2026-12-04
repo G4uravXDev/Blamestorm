@@ -179,8 +179,11 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
-# Production HTTPS settings (activated when BLAMESTORM_HTTPS=true or IS_PRODUCTION)
-ENABLE_HTTPS_HARDENING = os.environ.get("BLAMESTORM_HTTPS", "False").lower() in ("1", "true", "yes")
+# Production HTTPS hardening: enabled automatically in production, or via BLAMESTORM_HTTPS=true.
+ENABLE_HTTPS_HARDENING = (
+    IS_PRODUCTION
+    or os.environ.get("BLAMESTORM_HTTPS", "False").lower() in ("1", "true", "yes")
+)
 if ENABLE_HTTPS_HARDENING:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -188,13 +191,35 @@ if ENABLE_HTTPS_HARDENING:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    if os.environ.get("BLAMESTORM_BEHIND_PROXY", "False").lower() in ("1", "true", "yes"):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "blamestorm-rate-limit",
+# Multi-process / shared cache for rate limiting
+_redis_url = (os.environ.get("BLAMESTORM_REDIS_URL") or os.environ.get("REDIS_URL") or "").strip()
+if _redis_url:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": _redis_url,
+        }
     }
-}
+elif IS_PRODUCTION or not IS_TESTING:
+    _cache_dir = DATA_DIR / "rate_limit_cache"
+    _cache_dir.mkdir(parents=True, exist_ok=True)
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": str(_cache_dir),
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "blamestorm-test-cache",
+        }
+    }
 
 LOGGING = {
     "version": 1,

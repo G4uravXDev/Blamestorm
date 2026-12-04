@@ -164,10 +164,16 @@ def parse_conflict_markers(content: str) -> List[ConflictRegion]:
     return regions
 
 
+def _require_merge_root(cwd: Optional[str]) -> str:
+    if not cwd:
+        raise ValueError("Explicit repository path is required.")
+    return get_repo_root(cwd) or cwd
+
+
 def get_conflict_file(file_path: str, cwd: Optional[str] = None) -> Optional[ConflictFile]:
     """Read conflicted file and parse conflict regions."""
-    root = get_repo_root(cwd) or cwd or "."
     try:
+        root = _require_merge_root(cwd)
         full_path = resolve_safe_repo_path(root, file_path, must_exist=True)
     except Exception:
         return None
@@ -192,7 +198,7 @@ def get_conflict_file(file_path: str, cwd: Optional[str] = None) -> Optional[Con
 
 def resolve_ours(file_path: str, cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by checking out current (ours) version and staging."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_merge_root(cwd)
     full_path = resolve_safe_repo_path(root, file_path)
     rel_path = os.path.relpath(full_path, os.path.realpath(root))
     checkout_res = run_git(["checkout", "--ours", "--", rel_path], cwd=root)
@@ -203,7 +209,7 @@ def resolve_ours(file_path: str, cwd: Optional[str] = None) -> GitResult:
 
 def resolve_theirs(file_path: str, cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by checking out incoming (theirs) version and staging."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_merge_root(cwd)
     full_path = resolve_safe_repo_path(root, file_path)
     rel_path = os.path.relpath(full_path, os.path.realpath(root))
     checkout_res = run_git(["checkout", "--theirs", "--", rel_path], cwd=root)
@@ -214,11 +220,11 @@ def resolve_theirs(file_path: str, cwd: Optional[str] = None) -> GitResult:
 
 def resolve_both(file_path: str, keep_order: str = "current_first", cwd: Optional[str] = None) -> GitResult:
     """Resolve conflict by keeping both current and incoming content, then staging."""
-    root = get_repo_root(cwd) or cwd or "."
     try:
+        root = _require_merge_root(cwd)
         full_path = resolve_safe_repo_path(root, file_path, must_exist=True)
     except Exception as e:
-        return GitResult(False, "", str(e), 1, [])
+        return GitResult(False, "", "Invalid file path.", 1, [])
     rel_path = os.path.relpath(full_path, os.path.realpath(root))
 
     try:
@@ -267,14 +273,14 @@ def resolve_both(file_path: str, keep_order: str = "current_first", cwd: Optiona
 
 def resolve_custom(file_path: str, resolved_content: str, cwd: Optional[str] = None) -> GitResult:
     """Save custom resolved content (e.g. from Gemini AI) and stage the file."""
-    root = get_repo_root(cwd) or cwd or "."
     try:
+        root = _require_merge_root(cwd)
         full_path = resolve_safe_repo_path(root, file_path)
         rel_path = os.path.relpath(full_path, os.path.realpath(root))
         atomic_write_text(full_path, resolved_content)
         return run_git(["add", "--", rel_path], cwd=root)
-    except Exception as e:
-        return GitResult(False, "", str(e), 1, [])
+    except Exception:
+        return GitResult(False, "", "Failed to resolve file.", 1, [])
 
 
 def abort_merge(cwd: Optional[str] = None) -> GitResult:

@@ -1,6 +1,7 @@
 import os
-from .git_engine.runner import get_repo_root, is_git_repo
+from .git_engine.runner import is_git_repo
 from .git_engine.status import get_status
+from .security import WorkspaceNotConfiguredError
 from .views import _get_active_repo
 
 
@@ -8,9 +9,14 @@ def blame_context(request):
     """Context processor providing repository and app status to all templates."""
     user = getattr(request, "user", None)
     if user and user.is_authenticated:
-        active_repo = _get_active_repo(request)
-        repo_is_valid = is_git_repo(active_repo)
-        repo_status = get_status(active_repo) if repo_is_valid else None
+        try:
+            active_repo = _get_active_repo(request)
+            repo_is_valid = is_git_repo(active_repo)
+            repo_status = get_status(active_repo) if repo_is_valid else None
+        except WorkspaceNotConfiguredError:
+            active_repo = ""
+            repo_is_valid = False
+            repo_status = None
     else:
         active_repo = ""
         repo_is_valid = True

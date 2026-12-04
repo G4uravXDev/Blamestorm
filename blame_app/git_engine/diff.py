@@ -205,9 +205,15 @@ def get_unstaged_stat(cwd: Optional[str] = None) -> str:
     return res.stdout if res.success else ""
 
 
+def _require_cwd(cwd: Optional[str]) -> str:
+    if not cwd:
+        raise PathContainmentError("Explicit repository path is required.")
+    return get_repo_root(cwd) or cwd
+
+
 def stage_file(path: str, cwd: Optional[str] = None) -> GitResult:
     """Stage a single file safely inside the repository."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_cwd(cwd)
     safe_abs = resolve_safe_repo_path(root, path)
     rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
     return run_git(["add", "--", rel_path], cwd=root)
@@ -215,7 +221,7 @@ def stage_file(path: str, cwd: Optional[str] = None) -> GitResult:
 
 def unstage_file(path: str, cwd: Optional[str] = None) -> GitResult:
     """Unstage a single file safely inside the repository."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_cwd(cwd)
     safe_abs = resolve_safe_repo_path(root, path)
     rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
     # Check if file has a commit in HEAD
@@ -243,7 +249,7 @@ def unstage_all(cwd: Optional[str] = None) -> GitResult:
 
 def discard_file_changes(path: str, is_untracked: bool = False, cwd: Optional[str] = None) -> GitResult:
     """Discard uncommitted changes in a file or delete untracked file inside repository."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_cwd(cwd)
     full_path = resolve_safe_repo_path(root, path)
     rel_path = os.path.relpath(full_path, os.path.realpath(root))
     if is_untracked:
@@ -277,7 +283,7 @@ def build_hunk_patch(file_path: str, hunk: Hunk) -> str:
 
 def stage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResult:
     """Stage a single hunk via `git apply --cached`."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_cwd(cwd)
     safe_abs = resolve_safe_repo_path(root, file_path)
     rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
     patch = build_hunk_patch(rel_path, hunk)
@@ -303,7 +309,7 @@ def stage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResu
 
 def unstage_hunk(file_path: str, hunk: Hunk, cwd: Optional[str] = None) -> GitResult:
     """Unstage a single hunk via `git apply --cached -R`."""
-    root = get_repo_root(cwd) or cwd or "."
+    root = _require_cwd(cwd)
     safe_abs = resolve_safe_repo_path(root, file_path)
     rel_path = os.path.relpath(safe_abs, os.path.realpath(root))
     patch = build_hunk_patch(rel_path, hunk)

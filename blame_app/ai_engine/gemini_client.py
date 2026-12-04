@@ -46,8 +46,19 @@ class GeminiClient:
                 system_instruction="You are a health checker. Reply in 3 words."
             )
             return {"success": True, "message": resp.strip(), "model": self.model}
+        except ValueError:
+            return {
+                "success": False,
+                "error": "No Gemini API key configured. Please enter your key in Settings or set the GEMINI_API_KEY environment variable.",
+                "model": self.model,
+            }
         except Exception as e:
-            return {"success": False, "error": str(e), "model": self.model}
+            logger.warning("Gemini connection test failed: %s", e)
+            return {
+                "success": False,
+                "error": "Gemini connection test failed. Verify API key and model configuration.",
+                "model": self.model,
+            }
 
     def generate(
         self,

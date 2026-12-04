@@ -104,6 +104,7 @@ from .git_engine.time_travel import (
 from .models import AgentApproval, AgentMessage, BlameConfig, UserRepositoryAccess, WorkflowPreset
 from .security import (
     PathContainmentError,
+    WorkspaceNotConfiguredError,
     atomic_write_text,
     rate_limit,
     record_audit_event,
@@ -167,7 +168,16 @@ def _is_repo_path_allowed(candidate_path: str, user=None) -> bool:
 
 
 def _get_active_repo(request):
-    """Retrieve verified active repository path bound to session user & approved workspace."""
+    """
+    Retrieve verified active repository path bound to session user & approved workspace.
+    Fails closed (WorkspaceNotConfiguredError) if no approved workspace root is configured
+    or if no candidate repository inside the approved workspace is accessible; never falls
+    back to process os.getcwd().
+    """
+    allowed_roots = list(getattr(settings, "APPROVED_WORKSPACE_ROOTS", []) or [])
+    if not allowed_roots:
+        raise WorkspaceNotConfiguredError("No approved workspace root is configured on the server.")
+
     env_repo = os.environ.get("BLAME_REPO_PATH") or os.environ.get("ZIT_REPO_PATH")
     session_repo = request.session.get("current_repo_path")
     bound_uid = request.session.get("repo_bound_user_id")
@@ -184,22 +194,34 @@ def _get_active_repo(request):
         request.session["current_repo_path"] = repo
         if uid is not None:
             request.session["repo_bound_user_id"] = uid
-    elif session_repo and os.path.isdir(session_repo) and _is_repo_path_allowed(session_repo, user=user):
-        repo = os.path.realpath(session_repo)
-    elif env_repo and os.path.isdir(env_repo) and _is_repo_path_allowed(env_repo, user=user):
+        return repo
+
+    if session_repo and os.path.isdir(session_repo) and _is_repo_path_allowed(session_repo, user=user):
+        return os.path.realpath(session_repo)
+
+    if env_repo and os.path.isdir(env_repo) and _is_repo_path_allowed(env_repo, user=user):
         repo = os.path.realpath(env_repo)
         request.session["current_repo_path"] = repo
         if uid is not None:
             request.session["repo_bound_user_id"] = uid
-    else:
-        allowed_roots = list(getattr(settings, "APPROVED_WORKSPACE_ROOTS", []) or [])
-        fallback = allowed_roots[0] if allowed_roots else os.getcwd()
-        repo = get_repo_root(fallback) or fallback if is_git_repo(fallback) else fallback
-        repo = os.path.realpath(repo)
-        request.session["current_repo_path"] = repo
-        if uid is not None:
-            request.session["repo_bound_user_id"] = uid
-    return repo
+        return repo
+
+    # Resolve only against server-configured approved workspace roots
+    for root in allowed_roots:
+        if not root or not os.path.isdir(root):
+            continue
+        candidate = os.path.realpath(root)
+        if is_git_repo(candidate):
+            detected = get_repo_root(candidate)
+            if detected and _is_repo_path_allowed(detected, user=user):
+                candidate = os.path.realpath(detected)
+        if _is_repo_path_allowed(candidate, user=user):
+            request.session["current_repo_path"] = candidate
+            if uid is not None:
+                request.session["repo_bound_user_id"] = uid
+            return candidate
+
+    raise WorkspaceNotConfiguredError("No accessible repository inside approved workspace roots.")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -285,7 +307,19 @@ def logout_view(request):
 @ensure_csrf_cookie
 def dashboard_view(request):
     """Repository Dashboard view."""
-    repo_path = _get_active_repo(request)
+    try:
+        repo_path = _get_active_repo(request)
+    except WorkspaceNotConfiguredError:
+        return render(request, "blame/dashboard.html", {
+            "active_view": "dashboard",
+            "status": None,
+            "recent_commits": [],
+            "remotes": [],
+            "merge_state": None,
+            "is_valid": False,
+            "workspace_unconfigured": True,
+        })
+
     is_valid = is_git_repo(repo_path)
     status = get_status(repo_path) if is_valid else None
     recent_commits = get_commit_history(max_count=8, cwd=repo_path) if is_valid else []
@@ -299,8 +333,16 @@ def dashboard_view(request):
         "remotes": remotes,
         "merge_state": merge_state,
         "is_valid": is_valid,
+        "workspace_unconfigured": False,
     }
     return render(request, "blame/dashboard.html", context)
+
+
+def _get_repo_for_ui_or_403(request):
+    try:
+        return _get_active_repo(request), None
+    except WorkspaceNotConfiguredError:
+        return None, HttpResponseForbidden("Forbidden: no approved workspace repository is configured or accessible.")
 
 
 @login_required
@@ -310,7 +352,9 @@ def staging_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -353,7 +397,9 @@ def commit_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -432,7 +478,9 @@ def branches_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -451,7 +499,9 @@ def branches_view(request):
 @ensure_csrf_cookie
 def timeline_view(request):
     """Commit Timeline and visual graph view."""
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -489,7 +539,9 @@ def time_travel_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -511,7 +563,9 @@ def reflog_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -531,7 +585,9 @@ def stash_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -560,7 +616,9 @@ def merge_resolve_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -591,7 +649,9 @@ def bisect_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -613,7 +673,9 @@ def cherry_pick_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -651,7 +713,9 @@ def workflow_builder_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     presets = WorkflowPreset.objects.all()
 
     context = {
@@ -669,7 +733,9 @@ def github_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -691,7 +757,9 @@ def ai_mentor_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     status = get_status(repo_path) if is_git_repo(repo_path) else None
     recent_commits = get_commit_history(max_count=5, cwd=repo_path) if is_git_repo(repo_path) else []
 
@@ -710,7 +778,9 @@ def ai_code_studio_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     if not is_git_repo(repo_path):
         return redirect("blame:dashboard")
 
@@ -748,10 +818,11 @@ def ai_code_studio_view(request):
                 file_lines = file_content.splitlines()
             else:
                 file_error = f"File '{file_path}' does not exist on disk."
-        except PathContainmentError as e:
-            file_error = f"Access denied: {e}"
+        except PathContainmentError:
+            file_error = "Access denied: target file is invalid or outside active repository."
         except Exception as e:
-            file_error = str(e)
+            logger.exception("Failed reading file in AI Code Studio")
+            file_error = "Unable to read requested file."
 
     context = {
         "active_view": "code_mentor",
@@ -776,7 +847,9 @@ def agent_view(request):
     if not user_has_operator_access(request.user):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
-    repo_path = _get_active_repo(request)
+    repo_path, err_resp = _get_repo_for_ui_or_403(request)
+    if err_resp:
+        return err_resp
     messages_list = AgentMessage.objects.filter(user=request.user, session_id="default")
 
     context = {
@@ -805,7 +878,10 @@ def settings_view(request):
         return HttpResponseForbidden("Forbidden: operator permissions required.")
 
     config = BlameConfig.get_solo()
-    repo_path = _get_active_repo(request)
+    try:
+        repo_path = _get_active_repo(request)
+    except WorkspaceNotConfiguredError:
+        repo_path = ""
 
     if request.method == "POST":
         if not (request.user.is_superuser or request.user.is_staff or request.user.has_perm("blame_app.manage_settings")):
@@ -1083,10 +1159,10 @@ def api_git_command(request):
         })
     except (PathContainmentError, ValueError) as e:
         record_audit_event(request, f"api_git_command:{action}", "denied_validation", repo_path=repo_path, details=str(e))
-        return JsonResponse({"success": False, "error": str(e)}, status=400)
-    except Exception as e:
+        return JsonResponse({"success": False, "error": "Invalid request parameters or repository file path."}, status=400)
+    except Exception:
         logger.exception("Error executing git command")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+        return JsonResponse({"success": False, "error": "Internal error executing git command."}, status=500)
 
 
 @require_POST
@@ -1106,8 +1182,11 @@ def api_ai_commit(request):
     try:
         suggestions = ai_client.generate_commit_suggestions(staged_diff, stat_summary=stat)
         return JsonResponse({"success": True, "suggestions": suggestions})
-    except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)})
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Gemini API key is not configured."}, status=400)
+    except Exception:
+        logger.exception("AI commit generation failed")
+        return JsonResponse({"success": False, "error": "AI service failed to generate commit suggestions."}, status=500)
 
 
 @require_POST
@@ -1138,8 +1217,11 @@ def api_ai_mentor(request):
             extra_context=extra_context
         )
         return JsonResponse({"success": True, "answer": answer})
-    except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)})
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Gemini API key is not configured."}, status=400)
+    except Exception:
+        logger.exception("AI mentor query failed")
+        return JsonResponse({"success": False, "error": "AI Mentor query failed. Verify AI settings and try again."}, status=500)
 
 
 @require_POST
@@ -1208,8 +1290,9 @@ def api_ai_code_mentor_query(request):
         try:
             files = sorted(os.listdir(repo_path))
             output = "\n".join(files)
-        except Exception as e:
-            output = str(e)
+        except Exception:
+            logger.exception("Failed listing repository directory")
+            return JsonResponse({"success": False, "error": "Unable to list repository directory."}, status=500)
         return JsonResponse({"success": True, "is_cmd": True, "output": output})
 
     if trimmed.lower() == "explain":
@@ -1232,7 +1315,8 @@ def api_ai_code_mentor_query(request):
                 with open(full_path, "r", encoding="utf-8", errors="replace") as f:
                     current_code = f.read()
         except PathContainmentError as e:
-            return JsonResponse({"success": False, "error": f"Security error: {e}"}, status=400)
+            record_audit_event(request, "code_mentor_query", "denied_path", repo_path=repo_path, target=file_path, details=str(e))
+            return JsonResponse({"success": False, "error": "Security error: file path is invalid or outside repository."}, status=400)
         except Exception:
             pass
 
@@ -1262,9 +1346,11 @@ def api_ai_code_mentor_query(request):
             "suggested_code": result["suggested_code"],
             "has_suggested_code": result["has_suggested_code"]
         })
-    except Exception as e:
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Gemini API key is not configured."}, status=400)
+    except Exception:
         logger.exception("AI Code Mentor query failed")
-        return JsonResponse({"success": False, "error": str(e)})
+        return JsonResponse({"success": False, "error": "AI Code Mentor query failed."}, status=500)
 
 
 @require_POST
@@ -1287,7 +1373,7 @@ def api_ai_code_mentor_apply(request):
         record_audit_event(
             request, "api_ai_code_mentor_apply", "denied_path", repo_path=repo_path, target=file_path, details=str(e)
         )
-        return JsonResponse({"success": False, "error": f"Security error: {e}"}, status=400)
+        return JsonResponse({"success": False, "error": "Security error: file path is invalid or outside repository."}, status=400)
 
     try:
         atomic_write_text(full_path, code)
@@ -1306,9 +1392,9 @@ def api_ai_code_mentor_apply(request):
             "lines_count": lines_count,
             "new_code": code
         })
-    except Exception as e:
+    except Exception:
         logger.exception("Failed to write updated code to file")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+        return JsonResponse({"success": False, "error": "Failed to write updated code to file."}, status=500)
 
 
 @require_POST
@@ -1328,8 +1414,11 @@ def api_ai_resolve(request):
     try:
         solution = ai_client.resolve_conflict(file_path, conflict_file.raw_content[:8000])
         return JsonResponse({"success": True, "resolution": solution})
-    except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)})
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Gemini API key is not configured."}, status=400)
+    except Exception:
+        logger.exception("AI conflict resolution failed")
+        return JsonResponse({"success": False, "error": "AI conflict resolution failed."}, status=500)
 
 
 @require_POST
@@ -1389,9 +1478,11 @@ def api_agent_turn(request):
             details=f"steps={len(result.get('executed_steps', []))} pending={bool(result.get('pending_approval'))}",
         )
         return JsonResponse({"success": True, "result": result})
-    except Exception as e:
+    except ValueError:
+        return JsonResponse({"success": False, "error": "Gemini API key is not configured."}, status=400)
+    except Exception:
         logger.exception("Agent turn execution failed")
-        return JsonResponse({"success": False, "error": str(e)})
+        return JsonResponse({"success": False, "error": "Agent execution failed due to an internal error."}, status=500)
 
 
 @require_POST
@@ -1407,7 +1498,27 @@ def api_agent_approve(request):
     data = _parse_json_or_post(request)
 
     approval_id = str(data.get("approval_id", "")).strip()
-    decision = str(data.get("decision", "approve")).strip().lower()
+    if "decision" not in data or data.get("decision") is None:
+        record_audit_event(request, "api_agent_approve", "denied_missing_decision", repo_path=repo_path, target=approval_id)
+        return JsonResponse({
+            "success": False,
+            "error": "Explicit decision ('approve' or 'reject') is required.",
+        }, status=400)
+
+    decision = str(data.get("decision")).strip().lower()
+    if decision not in ("approve", "reject"):
+        record_audit_event(
+            request,
+            "api_agent_approve",
+            "denied_invalid_decision",
+            repo_path=repo_path,
+            target=approval_id,
+            details=f"decision={decision[:40]}",
+        )
+        return JsonResponse({
+            "success": False,
+            "error": "Invalid decision: must be 'approve' or 'reject'.",
+        }, status=400)
 
     if "args" in data:
         record_audit_event(request, "api_agent_approve", "denied_tampered_args", repo_path=repo_path, target=approval_id)
@@ -1607,7 +1718,7 @@ def api_switch_repo(request):
         norm_path = resolve_safe_workspace_repo(new_path, allowed_roots)
     except PathContainmentError as e:
         record_audit_event(request, "api_switch_repo", "denied_scope", target=new_path, details=str(e))
-        return JsonResponse({"success": False, "error": f"Forbidden: {e}"}, status=403)
+        return JsonResponse({"success": False, "error": "Forbidden: repository is outside approved workspace roots or invalid."}, status=403)
 
     if not _is_repo_path_allowed(norm_path, user=request.user):
         record_audit_event(request, "api_switch_repo", "denied_acl", target=norm_path)
@@ -1664,7 +1775,7 @@ def api_save_workflow(request):
         sanitized_stem, full_path = resolve_safe_workflow_path(repo_path, name)
     except PathContainmentError as e:
         record_audit_event(request, "api_save_workflow", "denied_path", repo_path=repo_path, target=name, details=str(e))
-        return JsonResponse({"success": False, "error": f"Invalid workflow name: {e}"}, status=400)
+        return JsonResponse({"success": False, "error": "Invalid workflow name or destination."}, status=400)
 
     try:
         atomic_write_text(full_path, yaml_content)
@@ -1672,7 +1783,9 @@ def api_save_workflow(request):
             name=sanitized_stem,
             defaults={"yaml_content": yaml_content, "workflow_type": "github_action"}
         )
-        record_audit_event(request, "api_save_workflow", "executed", repo_path=repo_path, target=full_path)
-        return JsonResponse({"success": True, "path": full_path})
-    except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+        rel_wf_path = f".github/workflows/{os.path.basename(full_path)}"
+        record_audit_event(request, "api_save_workflow", "executed", repo_path=repo_path, target=rel_wf_path)
+        return JsonResponse({"success": True, "path": rel_wf_path})
+    except Exception:
+        logger.exception("Failed saving workflow file")
+        return JsonResponse({"success": False, "error": "Failed to save workflow file."}, status=500)

@@ -29,7 +29,9 @@ def reset_hard(target: str = "HEAD~1", cwd: Optional[str] = None) -> GitResult:
 
 def restore_file(file_path: str, source: str = "HEAD", cwd: Optional[str] = None) -> GitResult:
     """Restore working tree file to a specific commit or HEAD."""
-    root = get_repo_root(cwd) or cwd or "."
+    if not cwd:
+        raise ValueError("Explicit repository path is required.")
+    root = get_repo_root(cwd) or cwd
     full_path = resolve_safe_repo_path(root, file_path)
     rel_path = os.path.relpath(full_path, os.path.realpath(root))
     safe_source = validate_safe_git_ref(source, "source")

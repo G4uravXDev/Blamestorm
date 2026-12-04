@@ -91,6 +91,10 @@ class PathContainmentError(ValueError):
     """Raised when a target path fails repository containment or symlink checks."""
 
 
+class WorkspaceNotConfiguredError(PermissionError):
+    """Raised when no approved workspace root or authorized repository is configured."""
+
+
 def _has_symlink_component(root_real: str, candidate_norm: str) -> bool:
     """Check whether any existing path segment between root_real and candidate_norm is a symlink."""
     rel = os.path.relpath(candidate_norm, root_real)
@@ -395,33 +399,87 @@ def require_operator_api(perm: Optional[str] = None, max_body_bytes: int = 2 * 1
                     status=413,
                 )
 
-            return view_func(request, *args, **kwargs)
+            try:
+                return view_func(request, *args, **kwargs)
+            except WorkspaceNotConfiguredError:
+                record_audit_event(request, view_func.__name__, "denied_no_workspace")
+                return JsonResponse(
+                    {"success": False, "error": "No approved workspace repository is configured or accessible."},
+                    status=403,
+                )
 
         return _wrapped
     return decorator
 
 
 def rate_limit(scope: str, limit: int = 60, window_seconds: int = 60):
-    """Simple sliding-bucket rate limiter backed by Django cache."""
+    """Atomic bucketed rate limiter backed by Django's shared cache backend."""
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
-            # Disable rate limit only when explicitly configured in settings (default enabled)
             if getattr(settings, "BLAMESTORM_DISABLE_RATE_LIMIT", False):
                 return view_func(request, *args, **kwargs)
 
             user = getattr(request, "user", None)
-            actor = f"u:{user.id}" if (user and user.is_authenticated) else f"ip:{get_client_ip(request)}"
+            ip = get_client_ip(request)
+            actor = f"u:{user.id}:{ip}" if (user and user.is_authenticated) else f"ip:{ip}"
             bucket = int(time.time() // window_seconds)
             cache_key = f"rl:{scope}:{actor}:{bucket}"
-            count = cache.get(cache_key, 0)
-            if count >= limit:
+
+            cache.add(cache_key, 0, timeout=window_seconds + 5)
+            try:
+                count = cache.incr(cache_key)
+            except ValueError:
+                cache.set(cache_key, 1, timeout=window_seconds + 5)
+                count = 1
+
+            if count > limit:
                 record_audit_event(request, scope, "rate_limited", details=f"count={count}")
-                return JsonResponse(
+                resp = JsonResponse(
                     {"success": False, "error": "Too many requests. Please slow down."},
                     status=429,
                 )
-            cache.set(cache_key, count + 1, timeout=window_seconds + 5)
+                resp["Retry-After"] = str(window_seconds)
+                return resp
             return view_func(request, *args, **kwargs)
         return _wrapped
     return decorator
+
+
+def validate_production_settings(
+    *,
+    debug: bool,
+    allowed_hosts: list,
+    secret_key: str,
+    raw_allowed_hosts: str = "",
+    session_cookie_secure: bool = False,
+    csrf_cookie_secure: bool = False,
+    secure_ssl_redirect: bool = False,
+    secure_hsts_seconds: int = 0,
+    cache_backend: str = "",
+) -> None:
+    """Fail fast if unsafe settings or weak HTTPS/cache configs are present in production."""
+    from django.core.exceptions import ImproperlyConfigured
+
+    if debug:
+        raise ImproperlyConfigured("DEBUG=True is prohibited in production.")
+
+    if not secret_key or secret_key.startswith("django-insecure-") or len(secret_key) < 32:
+        raise ImproperlyConfigured(
+            "Production SECRET_KEY must be set from environment/secret manager (>=32 chars, non-insecure)."
+        )
+
+    if not allowed_hosts or "*" in allowed_hosts or "*" in raw_allowed_hosts.split(","):
+        raise ImproperlyConfigured(
+            "Production ALLOWED_HOSTS must be explicitly configured without wildcards ('*')."
+        )
+
+    if not (session_cookie_secure and csrf_cookie_secure and secure_ssl_redirect and secure_hsts_seconds >= 31536000):
+        raise ImproperlyConfigured(
+            "Production HTTPS hardening (SESSION_COOKIE_SECURE, CSRF_COOKIE_SECURE, SECURE_SSL_REDIRECT, SECURE_HSTS_SECONDS>=31536000) must be enabled."
+        )
+
+    if "locmem" in cache_backend.lower():
+        raise ImproperlyConfigured(
+            "Production rate limiting must use a shared multi-process cache backend (not LocMemCache)."
+        )
